@@ -4,7 +4,7 @@ datasources:
   - name: MySQL-ListShare
     type: mysql
     uid: mysql_listshare_ds      # Fixed UID so dashboards always find this datasource
-    url: ${GF_MYSQL_HOST}:3306  # e.g., db:3306
+    url: ${GF_MYSQL_HOST}:${GF_MYSQL_PORT}  # e.g., db:3306
     user: ${GF_MYSQL_USER}      # e.g., grafana_reader
     isDefault: true
     editable: false             # Prevents editing in UI (Infrastructure as Code best practice)
