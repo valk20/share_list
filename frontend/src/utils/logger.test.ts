@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Logger } from './logger';
 import { login, register, AuthenticationError, authLogger } from '../services/authService';
 
@@ -94,8 +94,34 @@ describe('Logger Utility', () => {
   });
 });
 
+/**
+ * The auth service now calls the real backend with fetch(). In unit tests we don't
+ * want a real server, so we replace the global fetch with a fake ("mock") that
+ * returns whatever response we tell it to.
+ */
+function mockFetchResponse(status: number, body: unknown) {
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
 describe('User Authentication Event Logging', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('should log login initiated and login success without exposing password', async () => {
+    const fetchMock = mockFetchResponse(200, {
+      message: 'User logged in successfully',
+      user: { id: 1, username: 'testuser', email: 'test@example.com' },
+      token: 'fake.jwt.token',
+    });
+
     const logs: any[] = [];
     const unsubscribe = authLogger.subscribe((entry) => {
       logs.push(entry);
@@ -109,6 +135,13 @@ describe('User Authentication Event Logging', () => {
     unsubscribe();
 
     expect(session.user.username).toBe('testuser');
+    expect(session.token).toBe('fake.jwt.token');
+
+    // The request matches what the backend (and the Postman collection) expects
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/auth/login');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ username: 'testuser', passwordHash: 'ValidPassword123!' });
 
     // Verify events were logged
     const messages = logs.map((l: any) => l.message);
@@ -120,7 +153,21 @@ describe('User Authentication Event Logging', () => {
     expect(fullLogDump).not.toContain('ValidPassword123!');
   });
 
+  it('should send "email" instead of "username" when the identifier contains @', async () => {
+    const fetchMock = mockFetchResponse(200, {
+      user: { id: 1, username: 'john', email: 'john@example.com' },
+      token: 't',
+    });
+
+    await login({ identifier: 'John@Example.com', password: 'password123' });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toEqual({ email: 'john@example.com', passwordHash: 'password123' });
+  });
+
   it('should log login error with sanitized details when credentials are invalid', async () => {
+    mockFetchResponse(401, { message: 'Invalid password' });
+
     const logs: any[] = [];
     const unsubscribe = authLogger.subscribe((entry) => {
       logs.push(entry);
@@ -146,6 +193,7 @@ describe('User Authentication Event Logging', () => {
         identifier: 'failuser',
         errorCode: 'INVALID_CREDENTIALS',
         statusCode: 401,
+        errorMessage: 'Invalid password', // message comes from the backend
       })
     );
 
@@ -155,6 +203,12 @@ describe('User Authentication Event Logging', () => {
   });
 
   it('should log registration initiated and registration success without exposing password', async () => {
+    const fetchMock = mockFetchResponse(201, {
+      message: 'User registered successfully',
+      user: { id: 7, username: 'new_explorer', email: 'explorer@example.com' },
+      token: 'fake.jwt.token',
+    });
+
     const logs: any[] = [];
     const unsubscribe = authLogger.subscribe((entry) => {
       logs.push(entry);
@@ -171,6 +225,14 @@ describe('User Authentication Event Logging', () => {
     expect(session.user.username).toBe('new_explorer');
     expect(session.user.email).toBe('explorer@example.com');
 
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/auth/register');
+    expect(JSON.parse(init.body)).toEqual({
+      username: 'new_explorer',
+      email: 'explorer@example.com',
+      passwordHash: 'SuperSecurePassword999!',
+    });
+
     const messages = logs.map((l: any) => l.message);
     expect(messages).toContain('User registration initiated');
     expect(messages).toContain('User registration succeeded');
@@ -181,6 +243,8 @@ describe('User Authentication Event Logging', () => {
   });
 
   it('should log registration error with sanitized details on failure without leaking password', async () => {
+    mockFetchResponse(409, { message: 'Username or email already exists' });
+
     const logs: any[] = [];
     const unsubscribe = authLogger.subscribe((entry) => {
       logs.push(entry);
@@ -215,5 +279,13 @@ describe('User Authentication Event Logging', () => {
     const fullLogDump = JSON.stringify(logs);
     expect(fullLogDump).not.toContain('Password123!');
   });
-});
 
+  it('should report a clear error when the backend is unreachable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+
+    await expect(login({ identifier: 'testuser', password: 'password123' })).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+      message: 'Cannot reach the server. Is the backend running?',
+    });
+  });
+});

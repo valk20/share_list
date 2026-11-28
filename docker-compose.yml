@@ -59,6 +59,19 @@ services:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
+  # ─── FRONTEND ──────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ./docker/web.dockerfile
+      args:
+        VITE_LOG_LEVEL: ${VITE_LOG_LEVEL:-info}
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      - api
 # ─── VOLUMES ───────────────────────────────────────────────────────────────────
 volumes:
   mysql_data:

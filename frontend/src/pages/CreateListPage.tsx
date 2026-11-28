@@ -1,20 +1,24 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { PlusCircle, Trash2, Globe, Lock, ArrowLeft, Save } from 'lucide-react';
 import { createLogger } from '../utils/logger';
 import { useAuth } from '../context/AuthContext';
+import { createList } from '../services/listService';
+import { LIST_CATEGORIES, categoryLabel } from '../constants/categories';
 
 const createLoggerInstance = createLogger('ListEditor');
 
 export const CreateListPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, token, isAuthenticated } = useAuth();
 
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Travel');
+  const [category, setCategory] = useState<string>(LIST_CATEGORIES[0]);
   const [isPublic, setIsPublic] = useState(true);
   const [items, setItems] = useState<string[]>(['Passport & Visa Copies', 'International Travel Adapter']);
   const [newItemText, setNewItemText] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,24 +31,60 @@ export const CreateListPage: React.FC = () => {
     setItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     if (!title.trim()) {
-      alert('Please specify a list title.');
+      setError('Please specify a list title.');
+      return;
+    }
+    if (!token) {
+      setError('You must be signed in to create a list.');
       return;
     }
 
-    createLoggerInstance.info('New checklist created by user', {
-      title,
-      category,
-      isPublic,
-      itemCount: items.length,
-      authorId: user ? user.id : 'anonymous',
-    });
+    setIsSaving(true);
+    try {
+      // POST /lists -> backend inserts the list + its items and returns the new id
+      const result = await createList(
+        { title: title.trim(), category, is_public: isPublic, items },
+        token
+      );
 
-    alert('List created successfully!');
-    navigate('/feed');
+      createLoggerInstance.info('New checklist created by user', {
+        listId: result.list.id,
+        title,
+        category,
+        isPublic,
+        itemCount: items.length,
+        authorId: user ? user.id : 'anonymous',
+      });
+
+      navigate(`/lists/${result.list.id}`);
+    } catch (err: unknown) {
+      createLoggerInstance.error('Failed to create checklist', { error: String(err) });
+      setError(err instanceof Error ? err.message : 'Could not create the list.');
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  // The backend requires a JWT for POST /lists, so ask guests to sign in first
+  if (!isAuthenticated) {
+    return (
+      <div style={{ maxWidth: '480px', margin: '80px auto', padding: '0 20px', textAlign: 'center' }}>
+        <div className="glass-panel" style={{ padding: '36px' }}>
+          <h2 style={{ fontSize: '1.3rem', fontWeight: 700, marginBottom: '8px' }}>Sign In Required</h2>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '20px' }}>
+            Please log in to create a new checklist.
+          </p>
+          <Link to="/login" state={{ from: { pathname: '/create' } }} className="btn btn-primary" style={{ width: '100%', textDecoration: 'none' }}>
+            Go to Sign In
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ maxWidth: '780px', margin: '0 auto', padding: '32px 20px' }}>
@@ -87,11 +127,11 @@ export const CreateListPage: React.FC = () => {
                 onChange={(e) => setCategory(e.target.value)}
                 style={{ cursor: 'pointer' }}
               >
-                <option value="Travel" style={{ background: '#0f172a' }}>Travel</option>
-                <option value="Relocation" style={{ background: '#0f172a' }}>Relocation</option>
-                <option value="Career" style={{ background: '#0f172a' }}>Career</option>
-                <option value="Events" style={{ background: '#0f172a' }}>Events</option>
-                <option value="Personal" style={{ background: '#0f172a' }}>Personal</option>
+                {LIST_CATEGORIES.map((c) => (
+                  <option key={c} value={c} style={{ background: '#0f172a' }}>
+                    {categoryLabel(c)}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -177,8 +217,14 @@ export const CreateListPage: React.FC = () => {
             </div>
           </div>
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-            <Save size={16} /> Save & Publish Checklist
+          {error && (
+            <p role="alert" style={{ color: '#fb7185', fontSize: '0.85rem', marginBottom: '12px' }}>
+              {error}
+            </p>
+          )}
+
+          <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={isSaving}>
+            <Save size={16} /> {isSaving ? 'Saving...' : 'Save & Publish Checklist'}
           </button>
         </form>
       </div>

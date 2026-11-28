@@ -1,15 +1,55 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   LogOut,
   PlusCircle,
   ListFilter,
+  Lock,
+  Globe,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getMyLists, type MyList } from '../services/listService';
+import { ApiError } from '../services/apiClient';
+import { categoryLabel } from '../constants/categories';
 
 export const ProfilePage: React.FC = () => {
-  const { user, logout, isAuthenticated } = useAuth();
+  const { user, token, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+
+  const [myLists, setMyLists] = useState<MyList[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Load my lists from GET /lists/mylists (needs the token)
+  useEffect(() => {
+    if (!token) return;
+    let ignore = false;
+    setIsLoading(true);
+    setError(null);
+
+    getMyLists(token)
+      .then((data) => {
+        if (!ignore) setMyLists(data);
+      })
+      .catch((err: unknown) => {
+        if (ignore) return;
+        if (err instanceof ApiError && err.status === 401) {
+          // Token expired while browsing: sign out and go to login
+          logout();
+          navigate('/login');
+          return;
+        }
+        setError(err instanceof Error ? err.message : 'Could not load your lists.');
+      })
+      .finally(() => {
+        if (!ignore) setIsLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   if (!isAuthenticated || !user) {
     return (
@@ -31,6 +71,11 @@ export const ProfilePage: React.FC = () => {
     logout();
     navigate('/login');
   };
+
+  // Stats are computed from the real lists returned by the API
+  const createdCount = myLists.filter((l) => !l.forked_from_id).length;
+  const forkedCount = myLists.filter((l) => l.forked_from_id).length;
+  const totalItems = myLists.reduce((sum, l) => sum + Number(l.items_count), 0);
 
   return (
     <div style={{ maxWidth: '960px', margin: '0 auto', padding: '32px 20px' }}>
@@ -56,10 +101,7 @@ export const ProfilePage: React.FC = () => {
               {user.username[0].toUpperCase()}
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>{user.username}</h1>
-                <span className="badge badge-info">{user.role}</span>
-              </div>
+              <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>{user.username}</h1>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{user.email}</p>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
                 User ID: #{user.id}
@@ -86,16 +128,16 @@ export const ProfilePage: React.FC = () => {
       {/* Stats row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
         <div className="glass-panel" style={{ padding: '20px', textAlign: 'center' }}>
-          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#38bdf8' }}>4</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#38bdf8' }}>{createdCount}</div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Lists Created</div>
         </div>
         <div className="glass-panel" style={{ padding: '20px', textAlign: 'center' }}>
-          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#10b981' }}>12</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#10b981' }}>{forkedCount}</div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Lists Cloned / Forked</div>
         </div>
         <div className="glass-panel" style={{ padding: '20px', textAlign: 'center' }}>
-          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#c084fc' }}>94%</div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Tasks Completion Rate</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#c084fc' }}>{totalItems}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Total Checklist Items</div>
         </div>
       </div>
 
@@ -103,50 +145,48 @@ export const ProfilePage: React.FC = () => {
       <div className="glass-panel" style={{ padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
           <h2 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ListFilter size={18} color="#6366f1" /> My Active Checklists
+            <ListFilter size={18} color="#6366f1" /> My Checklists
           </h2>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div
-            style={{
-              padding: '14px 18px',
-              backgroundColor: 'rgba(15, 23, 42, 0.7)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div>
-              <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Tokyo 7-Day Travel Itinerary & Packing Guide</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Cloned from @globetrotter_ken • 24 items (6 completed)</div>
-            </div>
-            <Link to="/lists/2" className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
-              Open Checklist
-            </Link>
-          </div>
+          {isLoading && <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Loading your lists...</p>}
+          {!isLoading && error && <p style={{ color: '#fb7185', fontSize: '0.9rem' }}>{error}</p>}
+          {!isLoading && !error && myLists.length === 0 && (
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+              You have no lists yet. <Link to="/create">Create your first one</Link>.
+            </p>
+          )}
 
-          <div
-            style={{
-              padding: '14px 18px',
-              backgroundColor: 'rgba(15, 23, 42, 0.7)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div>
-              <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>Apartment Rental Handover & Inspection Checklist</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Created by you • 18 items (2 completed)</div>
-            </div>
-            <Link to="/lists/1" className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
-              Open Checklist
-            </Link>
-          </div>
+          {!isLoading &&
+            !error &&
+            myLists.map((list) => (
+              <div
+                key={list.id}
+                style={{
+                  padding: '14px 18px',
+                  backgroundColor: 'rgba(15, 23, 42, 0.7)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>{list.title}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    {list.is_public ? <Globe size={12} /> : <Lock size={12} />}
+                    {list.is_public ? 'Public' : 'Private'} • {categoryLabel(list.category)} •{' '}
+                    {list.forked_from_id ? `Forked from #${list.forked_from_id}` : 'Created by you'} • {list.items_count} items
+                  </div>
+                </div>
+                <Link to={`/lists/${list.id}`} className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
+                  Open Checklist
+                </Link>
+              </div>
+            ))}
         </div>
       </div>
     </div>
