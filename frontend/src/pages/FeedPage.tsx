@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Compass,
@@ -8,148 +8,83 @@ import {
   CheckSquare,
   PlusCircle,
   Tag,
+  MessageCircle,
 } from 'lucide-react';
 import { createLogger } from '../utils/logger';
 import { useLanguage } from '../context/LanguageContext';
+import { getPublicLists, type FeedList } from '../services/listService';
+import { LIST_CATEGORIES, categoryLabel } from '../constants/categories';
 
 const feedLogger = createLogger('FeedView');
-
-interface MockList {
-  id: number;
-  categoryKey: string;
-  owner: string;
-  itemCount: number;
-  completedSample: number;
-  likes: number;
-  forks: number;
-}
-
-const BASE_LISTS: MockList[] = [
-  {
-    id: 1,
-    categoryKey: 'Relocation',
-    owner: 'berlin_tenant',
-    itemCount: 18,
-    completedSample: 0,
-    likes: 142,
-    forks: 89,
-  },
-  {
-    id: 2,
-    categoryKey: 'Travel',
-    owner: 'globetrotter_ken',
-    itemCount: 24,
-    completedSample: 0,
-    likes: 318,
-    forks: 215,
-  },
-  {
-    id: 3,
-    categoryKey: 'Career',
-    owner: 'dev_mentor_amy',
-    itemCount: 30,
-    completedSample: 0,
-    likes: 564,
-    forks: 412,
-  },
-  {
-    id: 4,
-    categoryKey: 'Events',
-    owner: 'curator_sarah',
-    itemCount: 22,
-    completedSample: 0,
-    likes: 89,
-    forks: 47,
-  },
-];
 
 export const FeedPage: React.FC = () => {
   const { t, direction } = useLanguage();
   const isRtl = direction === 'rtl';
 
+  // UI state (what the user picked)
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [forkCounts, setForkCounts] = useState<Record<number, number>>({
-    1: 89,
-    2: 215,
-    3: 412,
-    4: 47,
-  });
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
 
-  const categories = useMemo(() => [
-    { key: 'All', label: t.catAll },
-    { key: 'Travel', label: t.catTravel },
-    { key: 'Relocation', label: t.catRelocation },
-    { key: 'Career', label: t.catCareer },
-    { key: 'Events', label: t.catEvents },
-  ], [t]);
+  // Server state (what came back from the API)
+  const [lists, setLists] = useState<FeedList[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Localized mock list metadata
-  const localizedLists = useMemo(() => {
-    return BASE_LISTS.map((item) => {
-      let title = '';
-      let description = '';
-      let categoryLabel = '';
+  const categories = useMemo(
+    () => [
+      { key: 'All', label: t.catAll },
+      ...LIST_CATEGORIES.map((c) => ({ key: c, label: categoryLabel(c) })),
+    ],
+    [t]
+  );
 
-      switch (item.id) {
-        case 1:
-          title = t.mockList1Title;
-          description = t.mockList1Desc;
-          categoryLabel = t.catRelocation;
-          break;
-        case 2:
-          title = t.mockList2Title;
-          description = t.mockList2Desc;
-          categoryLabel = t.catTravel;
-          break;
-        case 3:
-          title = t.mockList3Title;
-          description = t.mockList3Desc;
-          categoryLabel = t.catCareer;
-          break;
-        case 4:
-        default:
-          title = t.mockList4Title;
-          description = t.mockList4Desc;
-          categoryLabel = t.catEvents;
-          break;
-      }
+  // "Debounce" the search box: only search 300ms after the user stops typing,
+  // instead of sending a request on every keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
-      return {
-        ...item,
-        title,
-        description,
-        categoryLabel,
-        forks: forkCounts[item.id] ?? item.forks,
-      };
-    });
-  }, [t, forkCounts]);
+  // Fetch the feed from the backend whenever the filters change.
+  useEffect(() => {
+    // "ignore" protects against an old, slow response overwriting a newer one
+    let ignore = false;
+    setIsLoading(true);
+    setError(null);
 
-  const handleFork = (list: { id: number; title: string; owner: string }) => {
-    feedLogger.info('User initiated checklist cloning/forking', {
-      sourceListId: list.id,
-      listTitle: list.title,
-      sourceOwner: list.owner,
-    });
-    setForkCounts((prev) => ({
-      ...prev,
-      [list.id]: (prev[list.id] ?? 0) + 1,
-    }));
-    alert(t.clonedAlert.replace('{title}', list.title));
-  };
+    getPublicLists({
+      category: selectedCategory === 'All' ? undefined : selectedCategory,
+      search: debouncedSearch || undefined,
+    })
+      .then((data) => {
+        if (ignore) return;
+        setLists(data);
+        feedLogger.debug('Feed loaded', { count: data.length, category: selectedCategory, search: debouncedSearch });
+      })
+      .catch((err: unknown) => {
+        if (ignore) return;
+        feedLogger.error('Failed to load feed', { error: String(err) });
+        setError(err instanceof Error ? err.message : t.loadListsError);
+      })
+      .finally(() => {
+        if (!ignore) setIsLoading(false);
+      });
 
-  const filteredLists = localizedLists.filter((list) => {
-    const matchesCategory =
-      selectedCategory === 'All' || list.categoryKey.toLowerCase() === selectedCategory.toLowerCase();
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return matchesCategory;
+    return () => {
+      ignore = true;
+    };
+  }, [selectedCategory, debouncedSearch, t.loadListsError]);
 
-    const matchesSearch =
-      list.title.toLowerCase().includes(query) ||
-      list.description.toLowerCase().includes(query) ||
-      list.categoryLabel.toLowerCase().includes(query);
-    return matchesCategory && matchesSearch;
-  });
+  const renderStatusPanel = (message: string, color = 'var(--text-muted)') => (
+    <div
+      className="glass-panel"
+      style={{ gridColumn: '1 / -1', padding: '48px 24px', textAlign: 'center', color }}
+    >
+      <Compass size={36} color="var(--text-dim)" style={{ margin: '0 auto 12px' }} />
+      <p style={{ fontSize: '1rem', fontWeight: 600 }}>{message}</p>
+    </div>
+  );
 
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '36px 24px' }}>
@@ -253,96 +188,80 @@ export const FeedPage: React.FC = () => {
 
       {/* Checklist Cards Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
-        {filteredLists.length === 0 ? (
-          <div
-            className="glass-panel"
-            style={{
-              gridColumn: '1 / -1',
-              padding: '48px 24px',
-              textAlign: 'center',
-              color: 'var(--text-muted)',
-            }}
-          >
-            <Compass size={36} color="var(--text-dim)" style={{ margin: '0 auto 12px' }} />
-            <p style={{ fontSize: '1rem', fontWeight: 600 }}>{t.searchPlaceholder}</p>
-          </div>
-        ) : (
-          filteredLists.map((item) => (
-            <div
-              key={item.id}
-              className="glass-panel animate-fade-in"
-              style={{
-                padding: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                height: '100%',
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                  <span className="badge badge-info">{item.categoryLabel}</span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
-                    {t.byAuthor} @{item.owner}
-                  </span>
-                </div>
-
-                <Link
-                  to={`/lists/${item.id}`}
-                  style={{
-                    textDecoration: 'none',
-                    color: 'var(--text-main)',
-                    fontSize: '1.1rem',
-                    fontWeight: 700,
-                    display: 'block',
-                    marginBottom: '10px',
-                    lineHeight: 1.45,
-                    transition: 'color 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#6366f1')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-main)')}
-                >
-                  {item.title}
-                </Link>
-
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.6 }}>
-                  {item.description}
-                </p>
-              </div>
-
+        {isLoading
+          ? renderStatusPanel(t.loadingLists)
+          : error
+          ? renderStatusPanel(`${t.loadListsError} (${error})`, '#fb7185')
+          : lists.length === 0
+          ? renderStatusPanel(t.noListsFound)
+          : lists.map((item) => (
               <div
+                key={item.id}
+                className="glass-panel animate-fade-in"
                 style={{
-                  borderTop: '1px solid var(--border-subtle)',
-                  paddingTop: '14px',
+                  padding: '24px',
                   display: 'flex',
-                  alignItems: 'center',
+                  flexDirection: 'column',
                   justifyContent: 'space-between',
+                  height: '100%',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '0.8rem', color: 'var(--text-dim)' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <CheckSquare size={14} color="#10b981" /> {item.itemCount} {t.itemsCount}
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <Heart size={14} color="#f43f5e" /> {item.likes}
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <GitFork size={14} color="#818cf8" /> {item.forks}
-                  </span>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+                    <span className="badge badge-info">{categoryLabel(item.category)}</span>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
+                      {t.byAuthor} @{item.owner_username}
+                    </span>
+                  </div>
+
+                  <Link
+                    to={`/lists/${item.id}`}
+                    style={{
+                      textDecoration: 'none',
+                      color: 'var(--text-main)',
+                      fontSize: '1.1rem',
+                      fontWeight: 700,
+                      display: 'block',
+                      marginBottom: '10px',
+                      lineHeight: 1.45,
+                      transition: 'color 0.15s ease',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.color = '#6366f1')}
+                    onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-main)')}
+                  >
+                    {item.title}
+                  </Link>
+
+                  {item.forked_from_id && (
+                    <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <GitFork size={13} /> Forked from list #{item.forked_from_id}
+                    </p>
+                  )}
                 </div>
 
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => handleFork(item)}
-                  title={t.forkAction}
+                <div
+                  style={{
+                    borderTop: '1px solid var(--border-subtle)',
+                    paddingTop: '14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '14px',
+                    fontSize: '0.8rem',
+                    color: 'var(--text-dim)',
+                  }}
                 >
-                  <GitFork size={13} /> {t.forkAction}
-                </button>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <CheckSquare size={14} color="#10b981" /> {item.items_count} {t.itemsCount}
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <Heart size={14} color="#f43f5e" /> {item.likes_count}
+                  </span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <MessageCircle size={14} color="#818cf8" /> {item.comments_count}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))
-        )}
+            ))}
       </div>
     </div>
   );

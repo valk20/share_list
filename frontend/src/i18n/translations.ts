@@ -78,6 +78,10 @@ export interface Translations {
   mockList3Desc: string;
   mockList4Title: string;
   mockList4Desc: string;
+  // API states
+  loadingLists: string;
+  loadListsError: string;
+  noListsFound: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -159,6 +163,9 @@ export const translations: Record<Language, Translations> = {
     mockList3Desc: 'System design, web vitals, state management patterns, and behavioral preparation checklist.',
     mockList4Title: 'Minimalist Wedding Planning Timeline (6 Months)',
     mockList4Desc: 'Stress-free timeline covering vendors, RSVPs, attire, ceremony music, and contingency plans.',
+    loadingLists: 'Loading lists...',
+    loadListsError: 'Could not load lists from the server.',
+    noListsFound: 'No lists match your filters yet.',
   },
   he: {
     brandName: 'ShareList',
@@ -238,5 +245,8 @@ export const translations: Record<Language, Translations> = {
     mockList3Desc: 'ארכיטקטורת מערכות, ביצועי רשת, תבניות ניהול סטייט והכנה לשאלות התנהגותיות.',
     mockList4Title: 'לוח זמנים לתכנון חתונה מינימליסטית (6 חודשים)',
     mockList4Desc: 'לוח זמנים רגוע הכולל ספקים, אישורי הגעה, ביגוד, מוזיקה ותוכניות גיבוי.',
+    loadingLists: 'טוען רשימות...',
+    loadListsError: 'לא ניתן לטעון רשימות מהשרת.',
+    noListsFound: 'אין עדיין רשימות שתואמות לסינון.',
   },
 };

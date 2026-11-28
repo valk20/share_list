@@ -9,10 +9,13 @@ import {
   type RegisterPayload,
   authLogger,
 } from '../services/authService';
+import { getCurrentUser } from '../services/userService';
+import { ApiError } from '../services/apiClient';
 
 interface AuthContextType {
   user: User | null;
   session: AuthSession | null;
+  token: string | null; // JWT to send to protected endpoints
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (credentials: LoginCredentials) => Promise<AuthSession>;
@@ -24,54 +27,98 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'sharelist_auth_session';
 
+/**
+ * "Remember me" checked   -> localStorage   (survives closing the browser)
+ * "Remember me" unchecked -> sessionStorage (cleared when the tab closes,
+ *                                            but survives a page refresh)
+ */
+function readStoredSession(): AuthSession | null {
+  const raw = localStorage.getItem(STORAGE_KEY) ?? sessionStorage.getItem(STORAGE_KEY);
+  return raw ? (JSON.parse(raw) as AuthSession) : null;
+}
+
+function storeSession(session: AuthSession, remember: boolean) {
+  clearStoredSession();
+  (remember ? localStorage : sessionStorage).setItem(STORAGE_KEY, JSON.stringify(session));
+}
+
+function clearStoredSession() {
+  localStorage.removeItem(STORAGE_KEY);
+  sessionStorage.removeItem(STORAGE_KEY);
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Restore stored session on mount
+  // Restore the stored session on mount, then ask the backend if the token is still valid
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed: AuthSession = JSON.parse(stored);
-        setSession(parsed);
-        authLogger.debug('Restored cached authentication session', {
-          userId: parsed.user.id,
-          username: parsed.user.username,
-        });
+    let cancelled = false;
+
+    const restore = async () => {
+      let stored: AuthSession | null = null;
+      try {
+        stored = readStoredSession();
+      } catch (e) {
+        authLogger.warn('Failed to parse cached session from storage', { error: String(e) });
+        clearStoredSession();
       }
-    } catch (e) {
-      authLogger.warn('Failed to parse cached session from localStorage', { error: String(e) });
-      localStorage.removeItem(STORAGE_KEY);
-    } finally {
-      setIsLoading(false);
-    }
+
+      if (!stored) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        // GET /users/me -> 200 if token is valid, 401 if expired/invalid
+        const profile = await getCurrentUser(stored.token);
+        if (cancelled) return;
+        setSession({
+          ...stored,
+          user: { id: profile.id, username: profile.username, email: profile.email },
+        });
+        authLogger.debug('Restored and verified authentication session', {
+          userId: profile.id,
+          username: profile.username,
+        });
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          authLogger.info('Stored token expired or invalid, signing out');
+          clearStoredSession();
+        } else {
+          // Backend unreachable: keep the session, requests will fail with a clear error
+          setSession(stored);
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    restore();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = async (credentials: LoginCredentials): Promise<AuthSession> => {
     const activeSession = await apiLogin(credentials);
     setSession(activeSession);
-    if (credentials.rememberMe) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(activeSession));
-    }
+    storeSession(activeSession, credentials.rememberMe ?? false);
     return activeSession;
   };
 
   const register = async (payload: RegisterPayload): Promise<AuthSession> => {
     const newSession = await apiRegister(payload);
     setSession(newSession);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newSession));
+    storeSession(newSession, true);
     return newSession;
   };
 
   const logout = () => {
-    if (session) {
-      apiLogout(session.user.id);
-    } else {
-      apiLogout();
-    }
+    apiLogout(session?.user.id);
     setSession(null);
-    localStorage.removeItem(STORAGE_KEY);
+    clearStoredSession();
   };
 
   return (
@@ -79,6 +126,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user: session ? session.user : null,
         session,
+        token: session ? session.token : null,
         isAuthenticated: Boolean(session),
         isLoading,
         login,
