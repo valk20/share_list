@@ -1,6 +1,11 @@
+.vscode
+
 node_modules
 
 package-lock.json
 
 .DS_Store
 .env
+.env.example
+
+node_modules
