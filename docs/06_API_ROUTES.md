@@ -10,7 +10,7 @@ Base URL: `/api/v1`
 
 > Use the checkboxes below (`[x]` / `[ ]`) to track which routes are implemented and tested.
 
-### 🟢 Progress Overview: 7 / 19 Routes Covered
+### 🟢 Progress Overview: 7 / 21 Routes Covered
 
 #### System & Health
 - [x] `GET /api/v1/health` — Server health check & MySQL database ping
@@ -20,6 +20,8 @@ Base URL: `/api/v1`
 - [x] `POST /api/v1/auth/login` — [1.2 Login User](#12-login-user)
 - [x] `GET /api/v1/users/me` — [1.3 Get Current User Profile (Auth required)](#13-get-current-user-profile)
 - [x] `GET /api/v1/users/:id` — [1.4 Get User by ID](#14-get-user-by-id)
+- [ ] `GET /api/v1/users/me/stats` — [1.5 Get Current User Stats (Auth required)](#15-get-current-user-stats)
+- [ ] `DELETE /api/v1/users/me` — [1.6 Delete Current User (Auth required)](#16-delete-current-user)
 
 #### 2. Lists Management
 - [x] `GET /api/v1/lists` — [2.1 Get Public Feed / Discover Lists](#21-get-public-feed--discover-lists)
@@ -44,6 +46,42 @@ Base URL: `/api/v1`
 - [ ] `GET /api/v1/lists/:listId/comments` — [5.1 Get Comments for a List](#51-get-comments-for-a-list)
 - [ ] `POST /api/v1/lists/:listId/comments` — [5.2 Post a Comment (Auth required)](#52-post-a-comment)
 - [ ] `DELETE /api/v1/comments/:id` — [5.3 Delete a Comment (Author/Owner only)](#53-delete-a-comment)
+
+---
+
+## 🔌 Backend To-Do: Endpoints the Frontend Already Calls
+
+The frontend already sends a request to every endpoint below (see `frontend/src/services/`).
+Until an endpoint exists, the UI shows *"This feature is not available on the server yet."*
+Build them with exactly these paths, bodies and responses and the frontend works with no changes.
+
+**Conventions for all routes**
+- Base URL `/api/v1`. Protected routes read `Authorization: Bearer <JWT>` (use `authMiddleware`).
+- Errors are JSON `{ "message": "..." }`; the frontend shows that message to the user.
+- Status codes: `400` invalid body · `401` missing/invalid token · `403` logged in but not allowed (not the owner) · `404` not found.
+- `is_public` and `is_completed` arrive as JSON booleans (`true` / `false`).
+
+| # | Method | Path | Who can call | Request body | Success response | Frontend function → where |
+|---|---|---|---|---|---|---|
+| 1 | `PUT` | `/lists/:id` | Owner | `{ title?, category?, is_public? }` | `200 { message }` | `updateList` → List page, **Edit** |
+| 2 | `DELETE` | `/lists/:id` | Owner | — | `200 { message }` (DB cascades items, likes, comments) | `deleteList` → List page **Delete**, Profile 🗑 |
+| 3 | `POST` | `/lists/:id/fork` | Logged in, list must be public | — | `201 { message, newListId }` | `forkList` → List page, **Fork** |
+| 4 | `POST` | `/lists/:listId/items` | Owner | `{ title }` | `201 { id, list_id, title, is_completed }` | `addItem` → List page, **Add** |
+| 5 | `PATCH` | `/items/:id/toggle` | Owner | `{ is_completed: boolean }` | `200 { message }` | `setItemCompleted` → click an item |
+| 6 | `PUT` | `/items/:id` | Owner | `{ title }` | `200 { message }` | `updateItemTitle` → item ✏️ |
+| 7 | `DELETE` | `/items/:id` | Owner | — | `200 { message }` | `deleteItem` → item 🗑 |
+| 8 | `POST` | `/lists/:listId/likes/toggle` | Logged in | — | `200 { liked, likes_count }` | `toggleLike` → ❤️ button |
+| 9 | `GET` | `/lists/:listId/likes` | Anyone | — | `200 [ { id, username, created_at } ]` — `id` is the **user** id | `getListLikes` → like count + "did I like it" |
+| 10 | `GET` | `/lists/:listId/comments` | Anyone | — | `200 [ { id, content, created_at, user_id, username } ]` | `getComments` → Comments section |
+| 11 | `POST` | `/lists/:listId/comments` | Logged in | `{ content }` | `201 { id, list_id, user_id, content, created_at }` | `addComment` → **Post** |
+| 12 | `DELETE` | `/comments/:id` | Comment author **or list owner** | — | `200 { message }` | `deleteComment` → comment 🗑 |
+| 13 | `GET` | `/users/me/stats` | Logged in | — | `200 { lists_count, items_count, comments_count, likes_count }` | `getMyStats` → delete-account popup ([1.5](#15-get-current-user-stats)) |
+| 14 | `DELETE` | `/users/me` | Logged in | — | `200 { message }` (DB cascades everything) | `deleteMyAccount` → Profile, **Delete Account** ([1.6](#16-delete-current-user)) |
+
+Notes:
+- Rows 9 and 10 may also be wrapped (`{ "likes": [...] }` / `{ "comments": [...] }`); the frontend accepts both.
+- Row 12: the SQL in [5.3](#53-delete-a-comment) only lets the **author** delete. The frontend also shows the delete button to the **list owner**, so allow both.
+- Rows 13 and 14 are new (not in the original spec). Until row 13 exists, the popup counts lists and items itself and shows `–` for comments and likes.
 
 ---
 
@@ -155,6 +193,39 @@ In Node.js with `mysql2/promise`:
       "created_at": "2026-10-14T07:00:00.000Z"
     }
   }
+  ```
+
+### 1.5 Get Current User Stats
+- **Method & URL:** `GET /api/v1/users/me/stats`
+- **Description:** Counts everything that belongs to the logged-in user. Shown in the "Delete account" confirmation popup (Auth required).
+- **MySQL Query:**
+  ```sql
+  SELECT
+    (SELECT COUNT(*) FROM lists WHERE owner_id = ?)                                    AS lists_count,
+    (SELECT COUNT(*) FROM list_items li JOIN lists l ON li.list_id = l.id WHERE l.owner_id = ?) AS items_count,
+    (SELECT COUNT(*) FROM list_comments WHERE user_id = ?)                             AS comments_count,
+    (SELECT COUNT(*) FROM list_likes WHERE user_id = ?)                                AS likes_count;
+  ```
+- **Response (`200 OK`):**
+  ```json
+  {
+    "lists_count": 3,
+    "items_count": 15,
+    "comments_count": 4,
+    "likes_count": 7
+  }
+  ```
+
+### 1.6 Delete Current User
+- **Method & URL:** `DELETE /api/v1/users/me`
+- **Description:** Permanently deletes the logged-in user's account (Auth required). The foreign keys use `ON DELETE CASCADE`, so the user's lists (and their items), likes and comments are deleted too. The frontend asks the user to type `confirm` before sending this request.
+- **MySQL Query:**
+  ```sql
+  DELETE FROM users WHERE id = ?;
+  ```
+- **Response (`200 OK`):**
+  ```json
+  { "message": "Account deleted successfully" }
   ```
 
 ---

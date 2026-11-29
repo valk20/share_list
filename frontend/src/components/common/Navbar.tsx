@@ -79,14 +79,19 @@ export const Navbar: React.FC = () => {
         style={{
           maxWidth: '1280px',
           margin: '0 auto',
-          padding: '12px 24px',
+          padding: '12px clamp(16px, 4vw, 24px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          // On a narrow phone the two groups move onto two lines instead of
+          // pushing the whole page wider than the screen
+          flexWrap: 'wrap',
+          rowGap: '10px',
+          columnGap: '16px',
         }}
       >
         {/* Brand & Main Nav */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px 24px', flexWrap: 'wrap' }}>
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
             <div
               style={{
@@ -136,7 +141,7 @@ export const Navbar: React.FC = () => {
         </div>
 
         {/* Right Controls: i18n, Theme & Background Switchers, Auth */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           {/* Language Switcher (EN / HE) */}
           <button
             type="button"

@@ -10,7 +10,7 @@ const createLoggerInstance = createLogger('ListEditor');
 
 export const CreateListPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, token, isAuthenticated } = useAuth();
+  const { user, token, isAuthenticated, isLoading: authLoading } = useAuth();
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<string>(LIST_CATEGORIES[0]);
@@ -70,6 +70,11 @@ export const CreateListPage: React.FC = () => {
   };
 
   // The backend requires a JWT for POST /lists, so ask guests to sign in first
+  // While the saved login is still being checked, don't flash "Sign In Required"
+  if (authLoading) {
+    return <p style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-muted)' }}>Loading...</p>;
+  }
+
   if (!isAuthenticated) {
     return (
       <div style={{ maxWidth: '480px', margin: '80px auto', padding: '0 20px', textAlign: 'center' }}>
@@ -128,7 +133,7 @@ export const CreateListPage: React.FC = () => {
                 style={{ cursor: 'pointer' }}
               >
                 {LIST_CATEGORIES.map((c) => (
-                  <option key={c} value={c} style={{ background: '#0f172a' }}>
+                  <option key={c} value={c}>
                     {categoryLabel(c)}
                   </option>
                 ))}
@@ -166,25 +171,13 @@ export const CreateListPage: React.FC = () => {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
               {items.map((item, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px 14px',
-                    backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '8px',
-                    fontSize: '0.875rem',
-                  }}
-                >
-                  <span>{item}</span>
+                <div key={idx} className="checklist-row" style={{ padding: '10px 14px' }}>
+                  <span className="row-title">{item}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveItem(idx)}
-                    className="btn-ghost"
-                    style={{ border: 'none', color: '#fb7185', cursor: 'pointer', padding: '2px' }}
+                    className="icon-btn danger"
+                    aria-label={`Remove ${item}`}
                   >
                     <Trash2 size={15} />
                   </button>
@@ -218,7 +211,7 @@ export const CreateListPage: React.FC = () => {
           </div>
 
           {error && (
-            <p role="alert" style={{ color: '#fb7185', fontSize: '0.85rem', marginBottom: '12px' }}>
+            <p role="alert" className="alert-error" style={{ marginBottom: '12px' }}>
               {error}
             </p>
           )}
