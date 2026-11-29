@@ -1,0 +1,293 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": 0,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "edges": {},
+        "layoutAlgorithm": "layered",
+        "nodes": {},
+        "zoomMode": "cooperative"
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "dataset": "listshare",
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT t.TABLE_NAME AS id,\r\n       t.TABLE_NAME AS title,\r\n       CONCAT(COUNT(c.COLUMN_NAME), ' columns') AS subtitle,\r\n       CONCAT('~', t.TABLE_ROWS, ' rows') AS mainstat,\r\n       GROUP_CONCAT(\r\n         CONCAT(c.COLUMN_NAME, ' ', c.COLUMN_TYPE,\r\n                IF(c.COLUMN_KEY = 'PRI', ' PK', ''),\r\n                IF(c.COLUMN_KEY = 'MUL', ' FK', ''))\r\n         ORDER BY c.ORDINAL_POSITION SEPARATOR ', ') AS detail__columns\r\nFROM information_schema.TABLES t\r\nJOIN information_schema.COLUMNS c\r\n  ON c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME\r\nWHERE t.TABLE_SCHEMA = 'listshare'\r\n  AND t.TABLE_TYPE = 'BASE TABLE'\r\n  AND t.TABLE_NAME NOT LIKE 'arch\\_%'\r\nGROUP BY t.TABLE_NAME, t.TABLE_ROWS",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        },
+        {
+          "dataset": "listshare",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "hide": false,
+          "rawQuery": true,
+          "rawSql": "SELECT k.CONSTRAINT_NAME AS id,\r\n       k.TABLE_NAME AS source,\r\n       k.REFERENCED_TABLE_NAME AS target,\r\n       CONCAT(k.COLUMN_NAME, ' -> ', k.REFERENCED_COLUMN_NAME) AS mainstat,\r\n       CONCAT('ON DELETE ', r.DELETE_RULE) AS secondarystat\r\nFROM information_schema.KEY_COLUMN_USAGE k\r\nJOIN information_schema.REFERENTIAL_CONSTRAINTS r\r\n  ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA\r\n AND r.CONSTRAINT_NAME   = k.CONSTRAINT_NAME\r\nWHERE k.TABLE_SCHEMA = 'listshare'\r\n  AND k.REFERENCED_TABLE_NAME IS NOT NULL\r\n  AND k.TABLE_NAME NOT LIKE 'arch\\_%'",
+          "refId": "B",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Database level",
+      "type": "nodeGraph"
+    },
+    {
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "edges": {},
+        "layoutAlgorithm": "layered",
+        "nodes": {},
+        "zoomMode": "cooperative"
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "dataset": "listshare",
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT node_key AS id, title, subtitle\r\nFROM arch_nodes\r\nWHERE level = 'code'",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        },
+        {
+          "dataset": "listshare",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "hide": false,
+          "rawQuery": true,
+          "rawSql": "SELECT CAST(id AS CHAR) AS id,\r\n       source_key AS source,\r\n       target_key AS target\r\nFROM arch_edges\r\nWHERE level = 'code'",
+          "refId": "B",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Code level",
+      "type": "nodeGraph"
+    },
+    {
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 1,
+      "options": {
+        "edges": {},
+        "layoutAlgorithm": "layered",
+        "nodes": {},
+        "zoomMode": "cooperative"
+      },
+      "pluginVersion": "12.2.0",
+      "targets": [
+        {
+          "dataset": "listshare",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT node_key AS id, title, subtitle,\r\n       CASE WHEN node_key = 'db'\r\n            THEN CONCAT((SELECT COUNT(*) FROM lists), ' lists')\r\n            ELSE '' END AS mainstat\r\nFROM arch_nodes\r\nWHERE level = 'service'",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        },
+        {
+          "dataset": "listshare",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "hide": false,
+          "rawQuery": true,
+          "rawSql": "SELECT CAST(id AS CHAR) AS id,\r\n       source_key AS source,\r\n       target_key AS target,\r\n       label      AS mainstat\r\nFROM arch_edges\r\nWHERE level = 'service'",
+          "refId": "B",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Service level",
+      "type": "nodeGraph"
+    }
+  ],
+  "preload": false,
+  "schemaVersion": 42,
+  "tags": [],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Architecture Map",
+  "uid": "adczgdc",
+  "version": 12
+}
