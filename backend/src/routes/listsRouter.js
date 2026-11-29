@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { pool } from "../config/db.js";
 import { configServer } from "../config/config.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
+import { findList, toBoolean } from "../utils/access.js";
 
 const router = express.Router();
 
@@ -184,19 +185,116 @@ router.post("/lists", authMiddleware, async (req, res) => {
   }
 });
 
-router.delete("/lists:id", authMiddleware, async (req, res) => {
+// PUT /lists/:id - change title, category or visibility. Owner only.
+router.put("/lists/:id", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
-    const userId = req.user.id;
+    const { title, category, is_public } = req.body || {};
 
-    if (parseInt(id) !== userId) {
-      return res
-        .status(403)
-        .json({ message: "You can only delete your own lists " });
+    const list = await findList(id);
+    if (!list) {
+      return res.status(404).json({ message: "List not found" });
     }
+    if (list.owner_id !== req.user.id) {
+      return res.status(403).json({ message: "You can only edit your own lists" });
+    }
+
+    // Only update the fields that were sent
+    const fields = [];
+    const values = [];
+
+    if (title !== undefined) {
+      if (typeof title !== "string" || title.trim() === "") {
+        return res.status(400).json({ message: "Title can not be empty" });
+      }
+      fields.push("title = ?");
+      values.push(title.trim());
+    }
+    if (category !== undefined) {
+      fields.push("category = ?");
+      values.push(category || null);
+    }
+    if (is_public !== undefined) {
+      fields.push("is_public = ?");
+      values.push(toBoolean(is_public));
+    }
+
+    if (fields.length === 0) {
+      return res.status(400).json({ message: "Nothing to update" });
+    }
+
+    await pool.query(`UPDATE lists SET ${fields.join(", ")} WHERE id = ?`, [...values, id]);
+    res.status(200).json({ message: "List updated successfully" });
   } catch (error) {
-    console.log(error);
-    res.status(500).json({ message: "Internal Server Error" });
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// DELETE /lists/:id - delete the list (the DB cascades items, likes and comments). Owner only.
+router.delete("/lists/:id", authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const list = await findList(id);
+    if (!list) {
+      return res.status(404).json({ message: "List not found" });
+    }
+    if (list.owner_id !== req.user.id) {
+      return res.status(403).json({ message: "You can only delete your own lists" });
+    }
+
+    await pool.query("DELETE FROM lists WHERE id = ?", [id]);
+    res.status(200).json({ message: "List deleted successfully" });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// POST /lists/:id/fork - copy a public list and its items into my library (as a private list)
+router.post("/lists/:id/fork", authMiddleware, async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    const { id } = req.params;
+
+    const list = await findList(id);
+    if (!list) {
+      return res.status(404).json({ message: "List not found" });
+    }
+    if (!list.is_public) {
+      return res.status(403).json({ message: "Only public lists can be forked" });
+    }
+
+    // A transaction: either the list AND its items are copied, or nothing is.
+    await connection.beginTransaction();
+
+    const [result] = await connection.query(
+      `INSERT INTO lists (owner_id, title, category, is_public, forked_from_id)
+       SELECT ?, title, category, FALSE, id
+       FROM lists
+       WHERE id = ?`,
+      [req.user.id, id],
+    );
+    const newListId = result.insertId;
+
+    await connection.query(
+      `INSERT INTO list_items (list_id, title, is_completed)
+       SELECT ?, title, FALSE
+       FROM list_items
+       WHERE list_id = ?
+       ORDER BY id ASC`,
+      [newListId, id],
+    );
+
+    await connection.commit();
+    res.status(201).json({ message: "List forked successfully", newListId });
+  } catch (error) {
+    await connection.rollback();
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  } finally {
+    connection.release();
   }
 });
 

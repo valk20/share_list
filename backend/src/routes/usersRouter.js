@@ -121,6 +121,49 @@ router.get("/users/me", authMiddleware, async (req, res) => {
   }
 });
 
+// GET /users/me/stats - counts shown in the "Delete account" popup
+router.get("/users/me/stats", authMiddleware, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const [rows] = await pool.query(
+      `SELECT
+        (SELECT COUNT(*) FROM lists WHERE owner_id = ?) AS lists_count,
+        (SELECT COUNT(*) FROM list_items li JOIN lists l ON li.list_id = l.id WHERE l.owner_id = ?) AS items_count,
+        (SELECT COUNT(*) FROM list_comments WHERE user_id = ?) AS comments_count,
+        (SELECT COUNT(*) FROM list_likes WHERE user_id = ?) AS likes_count`,
+      [userId, userId, userId, userId],
+    );
+
+    const stats = rows[0];
+    res.status(200).json({
+      lists_count: Number(stats.lists_count),
+      items_count: Number(stats.items_count),
+      comments_count: Number(stats.comments_count),
+      likes_count: Number(stats.likes_count),
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+// DELETE /users/me - delete my account (the DB cascades lists, items, likes, comments)
+// Must stay above "/users/:id" so "me" is not read as an id.
+router.delete("/users/me", authMiddleware, async (req, res) => {
+  try {
+    const [result] = await pool.query("DELETE FROM users WHERE id = ?", [req.user.id]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    res.status(200).json({ message: "Account deleted successfully" });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+});
+
 router.get("/users/:id", async (req, res) => {
   try {
     const { id } = req.params;

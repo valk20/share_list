@@ -2,22 +2,97 @@
   "uid": "listshare-overview",
   "title": "ListShare Overview",
   "schemaVersion": 39,
-  "time": { "from": "now-30d", "to": "now" },
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
   "refresh": "1m",
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
       "title": "New signups per day",
-      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
-      "datasource": { "type": "mysql", "uid": "mysql_listshare_ds" },
+      "description": "Users created per day in the selected time range.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "signups"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794f2"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
           "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT $__timeGroupAlias(created_at, '1d'), COUNT(id) AS signups FROM users WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+          "rawSql": "SELECT $__timeGroupAlias(created_at, '1d'), COUNT(id) AS signups\nFROM users\nWHERE $__timeFilter(created_at)\nGROUP BY 1\nORDER BY 1"
         }
       ]
     },
@@ -25,31 +100,168 @@
       "id": 2,
       "type": "timeseries",
       "title": "Lists created per day",
-      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
-      "datasource": { "type": "mysql", "uid": "mysql_listshare_ds" },
+      "description": "New lists per day, split into public and private.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "public"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73bf69"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "private"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e9aa6"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
           "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT $__timeGroupAlias(created_at, '1d'), SUM(is_public) AS public, SUM(NOT is_public) AS private FROM lists WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+          "rawSql": "SELECT $__timeGroupAlias(created_at, '1d'),\n       SUM(is_public) AS public,\n       SUM(NOT is_public) AS private\nFROM lists\nWHERE $__timeFilter(created_at)\nGROUP BY 1\nORDER BY 1"
         }
       ]
     },
     {
       "id": 3,
-      "type": "stat",
+      "type": "gauge",
       "title": "Item completion rate",
-      "gridPos": { "x": 0, "y": 8, "w": 6, "h": 5 },
-      "datasource": { "type": "mysql", "uid": "mysql_listshare_ds" },
-      "fieldConfig": { "defaults": { "unit": "percent" } },
+      "description": "Percent of all list items marked completed.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 40
+              },
+              {
+                "color": "green",
+                "value": 70
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
       "targets": [
         {
           "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "editorMode": "code",
           "rawSql": "SELECT ROUND(100 * AVG(is_completed), 1) AS completion FROM list_items"
         }
       ]
@@ -58,14 +270,63 @@
       "id": 4,
       "type": "stat",
       "title": "Forked lists",
-      "gridPos": { "x": 6, "y": 8, "w": 6, "h": 5 },
-      "datasource": { "type": "mysql", "uid": "mysql_listshare_ds" },
+      "description": "Lists copied from another list (forked_from_id is set).",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 8,
+        "w": 6,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#b877d9"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
       "targets": [
         {
           "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "editorMode": "code",
           "rawSql": "SELECT COUNT(*) AS forks FROM lists WHERE forked_from_id IS NOT NULL"
         }
       ]
@@ -74,15 +335,69 @@
       "id": 5,
       "type": "barchart",
       "title": "Top categories",
-      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 10 },
-      "datasource": { "type": "mysql", "uid": "mysql_listshare_ds" },
+      "description": "Number of lists per category (top 10). Lists without a category show as 'none'.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#73bf69"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "xTickLabelRotation": 0,
+        "barWidth": 0.7,
+        "groupWidth": 0.7,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
           "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT COALESCE(category, 'none') AS category, COUNT(*) AS lists FROM lists GROUP BY 1 ORDER BY 2 DESC LIMIT 10"
+          "rawSql": "SELECT COALESCE(category, 'none') AS category, COUNT(*) AS lists\nFROM lists\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 10"
         }
       ]
     },
@@ -90,24 +405,134 @@
       "id": 6,
       "type": "timeseries",
       "title": "Likes and comments per day",
-      "gridPos": { "x": 0, "y": 13, "w": 12, "h": 8 },
-      "datasource": { "type": "mysql", "uid": "mysql_listshare_ds" },
+      "description": "Engagement per day in the selected time range.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "mysql_listshare_ds"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "likes"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ff7383"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "comments"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b877d9"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
       "targets": [
         {
           "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT $__timeGroupAlias(created_at, '1d'), COUNT(*) AS likes FROM list_likes WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+          "rawSql": "SELECT $__timeGroupAlias(created_at, '1d'), COUNT(*) AS likes\nFROM list_likes\nWHERE $__timeFilter(created_at)\nGROUP BY 1\nORDER BY 1"
         },
         {
           "refId": "B",
+          "datasource": {
+            "type": "mysql",
+            "uid": "mysql_listshare_ds"
+          },
+          "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "editorMode": "code",
-          "rawSql": "SELECT $__timeGroupAlias(created_at, '1d'), COUNT(*) AS comments FROM list_comments WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+          "rawSql": "SELECT $__timeGroupAlias(created_at, '1d'), COUNT(*) AS comments\nFROM list_comments\nWHERE $__timeFilter(created_at)\nGROUP BY 1\nORDER BY 1"
         }
       ]
     }
-  ]
+  ],
+  "tags": [
+    "listshare"
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "listshare"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "title": "ListShare dashboards",
+      "icon": "external link",
+      "targetBlank": false
+    }
+  ],
+  "graphTooltip": 1,
+  "description": "Activity over time. The seed data is from early October 2026, so keep the time range at least 90 days."
 }
