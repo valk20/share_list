@@ -95,3 +95,33 @@ export async function getListById(id: string | number, token?: string | null): P
 export async function createList(payload: CreateListPayload, token: string): Promise<CreateListResponse> {
   return apiRequest<CreateListResponse>('/lists', { method: 'POST', body: payload, token });
 }
+
+// ---------------------------------------------------------------------------
+// Owner actions: update / delete / fork (docs/06_API_ROUTES.md sections 2.5-2.7)
+// ---------------------------------------------------------------------------
+
+export interface UpdateListPayload {
+  title?: string;
+  category?: string;
+  is_public?: boolean;
+}
+
+/** PUT /lists/:id - change title, category or visibility. Owner only. */
+export async function updateList(id: number | string, payload: UpdateListPayload, token: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(`/lists/${id}`, { method: 'PUT', body: payload, token });
+}
+
+/** DELETE /lists/:id - delete the list (the DB cascades to its items, likes and comments). Owner only. */
+export async function deleteList(id: number | string, token: string): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(`/lists/${id}`, { method: 'DELETE', token });
+}
+
+export interface ForkListResponse {
+  message: string;
+  newListId: number;
+}
+
+/** POST /lists/:id/fork - copy a public list and its items into my library. */
+export async function forkList(id: number | string, token: string): Promise<ForkListResponse> {
+  return apiRequest<ForkListResponse>(`/lists/${id}/fork`, { method: 'POST', token });
+}

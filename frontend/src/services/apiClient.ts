@@ -92,3 +92,15 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   apiLogger.debug('HTTP response', { method, url, status: response.status });
   return data as T;
 }
+
+/**
+ * Turn any thrown error into a message for the UI.
+ * Express answers an unknown route with 404 + an HTML page ("Cannot POST /api/v1/...").
+ * That means the endpoint is not built on the backend yet, so say that clearly.
+ */
+export function describeError(err: unknown, fallback = 'Something went wrong.'): string {
+  if (err instanceof ApiError && err.status === 404 && typeof err.data === 'string') {
+    return 'This feature is not available on the server yet.';
+  }
+  return err instanceof Error ? err.message : fallback;
+}

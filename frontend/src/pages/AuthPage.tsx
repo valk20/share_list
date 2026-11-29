@@ -27,15 +27,16 @@ export const AuthPage: React.FC = () => {
   const [mode, setMode] = useState<'login' | 'signup'>('login');
 
   // Form states
-  const [loginIdentifier, setLoginIdentifier] = useState('curator_sarah');
-  const [loginPassword, setLoginPassword] = useState('SecretChecklist2026!');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
 
-  const [signupUsername, setSignupUsername] = useState('alex_hiker');
-  const [signupEmail, setSignupEmail] = useState('alex@trails.net');
-  const [signupPassword, setSignupPassword] = useState('ExplorerPass2026!');
-  const [signupConfirmPassword, setSignupConfirmPassword] = useState('ExplorerPass2026!');
-  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [signupUsername, setSignupUsername] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupConfirmPassword, setSignupConfirmPassword] = useState('');
+  // The user must tick "I agree" themselves; a pre-ticked consent box is not real consent
+  const [agreeTerms, setAgreeTerms] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -405,13 +406,8 @@ export const AuthPage: React.FC = () => {
                   />
                   <span style={{ color: 'var(--text-muted)' }}>{t.rememberMe}</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => alert(t.resetLinkSent)}
-                  style={{ background: 'transparent', border: 'none', color: '#818cf8', cursor: 'pointer', fontSize: '0.8rem' }}
-                >
-                  {t.forgotPassword}
-                </button>
+                {/* "Forgot password?" removed: there is no password-reset endpoint yet, and the old
+                    alert told users a reset link was sent when nothing was sent. */}
               </div>
 
               <button

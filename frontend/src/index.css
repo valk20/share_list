@@ -372,3 +372,256 @@ body[data-theme="light"][data-bg="mesh"] {
 .animate-fade-in {
   animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* ======================================================== */
+/* CHECKLIST, PROGRESS, DANGER & MODAL TOKENS               */
+/* Dark values = the exact colors used before, so dark mode */
+/* looks the same. Light values replace the dark navy that  */
+/* looked gray on a white background.                       */
+/* ======================================================== */
+:root {
+  --surface-inset: rgba(15, 23, 42, 0.6);
+  --row-bg: rgba(15, 23, 42, 0.7);
+  --row-bg-hover: rgba(30, 41, 59, 0.85);
+  --row-text: #f8fafc;
+  --row-done-bg: rgba(16, 185, 129, 0.06);
+  --row-done-border: rgba(16, 185, 129, 0.25);
+  --row-done-text: #94a3b8;
+  --check-idle: #64748b;
+  --check-done: #10b981;
+
+  --progress-track: rgba(255, 255, 255, 0.08);
+  --progress-fill: linear-gradient(90deg, #6366f1, #06b6d4);
+  --progress-text: #38bdf8;
+
+  --danger-text: #fb7185;
+  --danger-bg: rgba(244, 63, 94, 0.12);
+  --danger-bg-hover: rgba(244, 63, 94, 0.2);
+  --danger-border: rgba(244, 63, 94, 0.35);
+  --danger-solid: #e11d48;
+
+  --overlay-bg: rgba(2, 6, 23, 0.72);
+}
+
+[data-theme="light"] {
+  --surface-inset: #f1f5f9;
+  --row-bg: #ffffff;
+  --row-bg-hover: #f8fafc;
+  --row-text: #0f172a;
+  --row-done-bg: #ecfdf5;
+  --row-done-border: #6ee7b7;
+  --row-done-text: #64748b;
+  --check-idle: #94a3b8;
+  --check-done: #059669;
+
+  --progress-track: #e2e8f0;
+  --progress-fill: linear-gradient(90deg, #4f46e5, #0891b2);
+  --progress-text: #0369a1;
+
+  --danger-text: #e11d48;
+  --danger-bg: #fff1f2;
+  --danger-bg-hover: #ffe4e6;
+  --danger-border: #fda4af;
+  --danger-solid: #e11d48;
+
+  --overlay-bg: rgba(15, 23, 42, 0.45);
+
+  /* Category badge: darker cyan so it is readable on white */
+  --log-info-bg: #e0f2fe;
+  --log-info-text: #0369a1;
+  --log-info-border: #7dd3fc;
+}
+
+/* Dropdown options follow the theme (was hard-coded dark navy) */
+.form-input option {
+  background: var(--bg-secondary);
+  color: var(--text-main);
+}
+
+/* Inset box (progress panel, inline forms) */
+.inset-panel {
+  background: var(--surface-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+/* Progress bar */
+.progress-track {
+  width: 100%;
+  height: 8px;
+  background: var(--progress-track);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--progress-fill);
+  transition: width 0.3s ease;
+}
+.progress-text {
+  font-weight: 700;
+  color: var(--progress-text);
+}
+
+/* One row in a checklist / list of lists */
+.checklist-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--row-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--row-text);
+  transition: all 0.15s ease;
+}
+.checklist-row.clickable {
+  cursor: pointer;
+}
+.checklist-row.clickable:hover {
+  background: var(--row-bg-hover);
+}
+.checklist-row.done {
+  background: var(--row-done-bg);
+  border-color: var(--row-done-border);
+}
+.checklist-row .row-title {
+  flex: 1;
+  font-size: 0.9rem;
+  color: var(--row-text);
+  word-break: break-word;
+}
+.checklist-row.done .row-title {
+  color: var(--row-done-text);
+  text-decoration: line-through;
+}
+.check-icon {
+  flex-shrink: 0;
+  color: var(--check-idle);
+}
+.checklist-row.done .check-icon {
+  color: var(--check-done);
+}
+
+/* Small square icon button (edit / delete on a row) */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+.icon-btn:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-main);
+}
+.icon-btn.danger {
+  color: var(--danger-text);
+}
+.icon-btn.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+.icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Destructive buttons */
+.btn-danger {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg-hover);
+}
+.btn-danger-solid {
+  background: var(--danger-solid);
+  color: #ffffff;
+  border: 1px solid var(--danger-solid);
+}
+.btn-danger-solid:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.btn-danger:disabled,
+.btn-danger-solid:disabled,
+.btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Error / info banners */
+.alert-error {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 0.85rem;
+}
+
+/* "Danger zone" card on the profile page */
+.danger-zone {
+  border-color: var(--danger-border) !important;
+}
+
+/* Modal dialog */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+  animation: fadeIn 0.15s ease forwards;
+}
+.modal-panel {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 24px;
+}
+.stat-list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0;
+}
+.stat-list li {
+  background: var(--surface-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.stat-list li strong {
+  display: block;
+  font-size: 1.15rem;
+  color: var(--text-main);
+}
+
+/* Comments */
+.comment-row {
+  padding: 12px 14px;
+  background: var(--row-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
