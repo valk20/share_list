@@ -25,7 +25,10 @@ services:
     container_name: api_v1
     restart: unless-stopped
     ports:
-      - "${API_PORT:-4000}:3000"
+      # Only this PC can reach the API (127.0.0.1). The phone gets in through Tailscale Serve,
+      # which forwards tailnet traffic to localhost (see android/README.md).
+      # Set API_BIND=0.0.0.0 in .env to open it to your whole network again.
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-4000}:3000"
     env_file:
       - .env
     environment:

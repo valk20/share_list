@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- In-app text lives in i18n/Strings.kt (EN + HE, switchable like the website). -->
+    <string name="app_name">ShareList</string>
+</resources>

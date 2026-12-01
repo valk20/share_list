@@ -103,7 +103,7 @@ export const Navbar: React.FC = () => {
             type="button"
             id="btn-language-toggle"
             onClick={toggleLanguage}
-            className="icon-btn"
+            className="icon-btn lang-btn"
             title={language === 'en' ? 'החלף לעברית' : 'Switch to English'}
             aria-label={language === 'en' ? 'החלף לעברית' : 'Switch to English'}
           >

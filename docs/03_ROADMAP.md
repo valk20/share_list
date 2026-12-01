@@ -56,3 +56,12 @@
 - [ ] Migrations: `db/migrations/` exists but is run by hand; consider a small runner or a `schema_version` table
 - [x] Frontend unit tests (vitest) for services, pagination, i18n format
 - [x] Grafana dashboards (overview, aggregations, architecture map)
+
+## Phase 7: Android app (`android/`)
+
+- [x] Native Kotlin + Jetpack Compose app on the same API: feed, list detail (items, likes, fork, comments), create/edit, auth, profile, user page, settings (EN/HE + RTL, theme)
+- [ ] Check it by hand on an emulator (EN + HE, light + dark) against the Docker backend
+- [ ] HTTPS for the API, then drop the cleartext network config
+- [ ] App icon/branding pass; release signing config
+- [ ] UI / unit tests (Compose UI tests, ViewModel tests)
+- [ ] Offline cache (Room) and image/emoji support if the web app gets them

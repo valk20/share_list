@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HTTPS everywhere (the phone uses Tailscale Serve: https://<pc>.<tailnet>.ts.net).
+  Plain http is only allowed to the Android emulator's view of this PC (10.0.2.2) and localhost,
+  for testing against the local Docker API.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

@@ -790,8 +790,12 @@ a.btn { text-decoration: none; }
   color: var(--text-main);
   font: inherit;
   font-size: 0.9rem;
-  padding-inline: 42px 64px;
+  padding: 0;
 }
+/* Room for the icon and the Ctrl K hint lives on the pill, not the input:
+   the input's own direction can differ from the page (dir="auto"), which
+   would flip its padding and put text under the hint in Hebrew. */
+.search-pill { padding-inline: 42px 64px; }
 .search-pill input::placeholder { color: var(--text-dim); }
 .search-pill input::-webkit-search-cancel-button { display: none; }
 .search-pill input:focus-visible { outline: none; }
@@ -1276,6 +1280,8 @@ textarea.form-input { line-height: 1.5; font-family: inherit; }
 .side-controls { display: flex; align-items: center; gap: 4px; padding-inline: 4px; }
 .side-controls .icon-btn { gap: 4px; }
 .side-lang { font-size: 0.72rem; font-weight: 700; }
+/* Language button holds an icon plus text, so it can't share the 30px square */
+.side-controls .icon-btn.lang-btn { width: auto; padding-inline: 8px; gap: 6px; margin-inline-end: 4px; }
 .side-menu-wrap { position: relative; }
 .side-menu {
   position: absolute;

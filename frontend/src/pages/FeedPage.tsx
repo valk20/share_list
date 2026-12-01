@@ -169,7 +169,8 @@ export const FeedPage: React.FC = () => {
             aria-label={t.searchPlaceholder}
             aria-keyshortcuts="Control+K Meta+K"
             title={t.searchShortcutHint}
-            dir="auto"
+            // Empty: follow the page direction so the placeholder sits on the right side in Hebrew
+            dir={searchInput ? 'auto' : undefined}
           />
           {searchInput ? (
             <button type="button" className="icon-btn search-clear" onClick={() => setSearchInput('')} aria-label={t.clearSearch}>
