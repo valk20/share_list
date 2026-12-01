@@ -25,11 +25,13 @@
 
 ## Known issues / tech debt
 
-- 🔴 **Passwords are stored and compared in plain text.** The frontend sends the raw password in a field named `passwordHash`; `usersRouter.js` saves it to `password_hash` and compares with `!==`. Fix with bcrypt (hash on register, `bcrypt.compare` on login) and rehash seed users. The seed file must then contain real hashes.
-- `GET /users/:id` returns the user's **email** publicly (the UI hides it, the API shouldn't send it).
-- `.env.example` is listed in `.gitignore`, so new clones get no template.
-- `docs/05_BACKEND.md` describes the original plan (Prisma, bcrypt, controllers/services layout) — not what was built.
-- Backend `npm test` exits with an error (placeholder script).
+- 🔴 **Passwords are stored and compared in plain text.** The frontend sends the raw password as `passwordHash`; `usersRouter.js` stores it and compares with `!==`. Fix with bcrypt and rehash seed users.
+- `GET /lists` accepts any `limit` (no upper cap).
+- Input validation still missing on register, list title/category, items, comments.
+- `.env.example` is in `.gitignore`, so new clones get no template.
+- `docs/05_BACKEND.md` describes the original plan (Prisma, bcrypt, controllers/services) — not what was built.
+- Backend `npm test` is a placeholder that exits with an error.
+- `package-lock.json` is gitignored (root `.gitignore`, backend and frontend), so installs aren't reproducible and `npm ci` can't be used.
 
 ## Open questions (for the user)
 
@@ -37,3 +39,4 @@
 
 - Should `HANDOFF.md` be committed for the team, or kept personal like `CLAUDE.local.md`?
 - Seed data: how many lists per category, and in which language(s) (the UI is bilingual)?
+- Should `package-lock.json` be committed (reproducible installs, `npm ci` in Docker)?

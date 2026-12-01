@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS lists (
     id INT AUTO_INCREMENT PRIMARY KEY,
     owner_id INT NOT NULL,
     title VARCHAR(150) NOT NULL,
+    description VARCHAR(500) NULL,
     category VARCHAR(50),
     is_public BOOLEAN DEFAULT FALSE,
     forked_from_id INT NULL,

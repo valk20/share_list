@@ -10,7 +10,7 @@ Base URL: `/api/v1`
 
 > Use the checkboxes below (`[x]` / `[ ]`) to track which routes are implemented and tested.
 
-### 🟢 Progress Overview: 23 / 23 Routes Covered (plus `DELETE /users/:id`, self only)
+### 🟢 Progress Overview: 26 / 26 Routes Covered (plus `DELETE /users/:id`, self only)
 
 #### System & Health
 - [x] `GET /api/v1/health` — Server health check & MySQL database ping
@@ -22,10 +22,13 @@ Base URL: `/api/v1`
 - [x] `GET /api/v1/users/:id` — [1.4 Get User by ID](#14-get-user-by-id)
 - [x] `GET /api/v1/users/me/stats` — [1.5 Get Current User Stats (Auth required)](#15-get-current-user-stats)
 - [x] `DELETE /api/v1/users/me` — [1.6 Delete Current User (Auth required)](#16-delete-current-user)
+- [x] `PUT /api/v1/users/me` — [1.7 Update Current User (Auth required)](#17-update-current-user)
+- [x] `GET /api/v1/users/:id/lists` — [1.8 Get a User's Public Lists](#18-get-a-users-public-lists)
+- [x] `GET /api/v1/users/me/likes` — [1.9 Get Lists I Liked (Auth required)](#19-get-lists-i-liked)
 
 #### 2. Lists Management
-- [x] `GET /api/v1/lists` — [2.1 Get Public Feed / Discover Lists](#21-get-public-feed--discover-lists)
-- [x] `GET /api/v1/lists/my-lists` — [2.2 Get User's Own Lists (Auth required)](#22-get-users-own-lists-private--public)
+- [x] `GET /api/v1/lists` — [2.1 Get Public Feed / Discover Lists](#21-get-public-feed--discover-lists) (incl. `?sort=newest|popular`)
+- [x] `GET /api/v1/lists/my-lists` — [2.2 Get User's Own Lists (Auth required)](#22-get-users-own-lists-private--public) (incl. `completed_count`)
 - [x] `GET /api/v1/lists/:id` — [2.3 Get Single List with Items](#23-get-single-list-with-items)
 - [x] `POST /api/v1/lists` — [2.4 Create a New List (Auth required)](#24-create-a-new-list)
 - [x] `PUT /api/v1/lists/:id` — [2.5 Update a List (Owner only)](#25-update-a-list)
@@ -51,11 +54,8 @@ Base URL: `/api/v1`
 
 ## 🔌 Backend To-Do: Endpoints the Frontend Already Calls
 
-> Updated 2026-11-30. The 14 endpoints previously listed here (list update/delete/fork, items, likes, comments, `/users/me/stats`, `DELETE /users/me`) are **all implemented** — see the tracker above.
-
-The frontend already sends a request to every endpoint below (see `frontend/src/services/`).
-Until an endpoint exists, the UI shows *"This feature is not available on the server yet."*
-Build them with exactly these paths, bodies and responses and the frontend works with no changes.
+> Updated 2026-12-01. **Nothing open.** All six rows below were implemented on 2026-12-01 (sections 1.7–1.9, 2.1, 2.2, 2.4–2.7) and are kept as the contract record.
+> If the frontend starts calling a new endpoint, add a row here; until the backend has it the UI shows *"This feature is not available on the server yet."*
 
 **Conventions for all routes**
 - Base URL `/api/v1`. Protected routes read `Authorization: Bearer <JWT>` (use `authMiddleware`).
@@ -73,10 +73,11 @@ Build them with exactly these paths, bodies and responses and the frontend works
 | 5 | — | `lists.description` | — | `description` in `POST /lists` and `PUT /lists/:id` | `description` returned by `GET /lists`, `/lists/:id`, `/lists/mylists` | Create/Edit list, feed cards. Needs `ALTER TABLE lists ADD description TEXT NULL` |
 | 6 | `GET` | `/lists/mylists` | Logged in | — | add `completed_count` per list | `ProfilePage` progress bar |
 
-Notes:
-- Row 1: the JWT also stores `username` and `email` (`generateToken` in `usersRouter.js`). After an update, either return a fresh `token` in the response or make sure nothing reads those fields from `req.user`; the frontend updates its stored user from `user`.
-- Row 5: also add the column to `db/init-sql/init-000-tabels.sql` so fresh volumes get it.
-- Security debt found 2026-11-30: `GET /users/:id` returns `email` publicly — drop it from that response.
+Notes (as built):
+- Row 1: the response also carries a fresh `token` (the JWT stores `username`/`email`). The frontend currently ignores it; no backend code reads those fields from `req.user`.
+- Row 4: any other `sort` value is a `400`.
+- Row 5: `description VARCHAR(500) NULL` (matches the 500-char limit in the UI). Fresh volumes get it from `init-000-tabels.sql`; existing volumes need `db/migrations/2026-12-01-lists-description.sql`. Fork copies it.
+- `GET /users/:id` no longer returns `email` (fixed 2026-12-01).
 
 ---
 
@@ -95,7 +96,7 @@ In Node.js with `mysql2/promise`:
 ## Database Entities Reference (`db/init.sql`)
 
 - **users**: `id`, `username`, `email`, `password_hash`, `created_at`
-- **lists**: `id`, `owner_id`, `title`, `category`, `is_public`, `forked_from_id`, `created_at`
+- **lists**: `id`, `owner_id`, `title`, `description` (VARCHAR 500, nullable), `category`, `is_public`, `forked_from_id`, `created_at`
 - **list_items**: `id`, `list_id`, `title`, `is_completed`, `created_at`
 - **list_likes**: `id`, `list_id`, `user_id`, `created_at` (UNIQUE `list_id, user_id`)
 - **list_comments**: `id`, `list_id`, `user_id`, `content`, `created_at`
@@ -173,10 +174,10 @@ In Node.js with `mysql2/promise`:
 
 ### 1.4 Get User by ID
 - **Method & URL:** `GET /api/v1/users/:id`
-- **Description:** Returns profile info of a specific user by ID.
+- **Description:** Public profile of a specific user by ID. Never returns `email` or `password_hash`.
 - **MySQL Query:**
   ```sql
-  SELECT id, username, email, created_at FROM users WHERE id = ?;
+  SELECT id, username, created_at FROM users WHERE id = ?;
   ```
 - **Response (`200 OK`):**
   ```json
@@ -184,7 +185,6 @@ In Node.js with `mysql2/promise`:
     "user": {
       "id": 1,
       "username": "johndoe",
-      "email": "john@example.com",
       "created_at": "2026-10-14T07:00:00.000Z"
     }
   }
@@ -223,6 +223,51 @@ In Node.js with `mysql2/promise`:
   { "message": "Account deleted successfully" }
   ```
 
+### 1.7 Update Current User
+- **Method & URL:** `PUT /api/v1/users/me` (Auth required)
+- **Description:** Change username and/or email. Send only the fields to change. Username: non-empty, max 50. Email: valid format, max 100. Both are trimmed.
+- **Request Body:**
+  ```json
+  { "username": "johnny", "email": "johnny@example.com" }
+  ```
+- **MySQL Queries:**
+  ```sql
+  UPDATE users SET username = ?, email = ? WHERE id = ?;   -- only the sent fields
+  SELECT id, username, email, created_at FROM users WHERE id = ?;
+  ```
+- **Response (`200 OK`):** the updated user plus a fresh JWT (the token embeds username/email).
+  ```json
+  {
+    "user": { "id": 1, "username": "johnny", "email": "johnny@example.com", "created_at": "2026-10-14T07:00:00.000Z" },
+    "token": "eyJhbGciOiJIUzI1NiIsIn..."
+  }
+  ```
+- **Errors:** `400` empty body / invalid field · `409` username or email already taken.
+
+### 1.8 Get a User's Public Lists
+- **Method & URL:** `GET /api/v1/users/:id/lists`
+- **Description:** A user's **public** lists only, newest first, with feed fields (same shape as 2.1). Used by the public user page.
+- **MySQL Query:** (feed columns from `utils/listQueries.js`)
+  ```sql
+  SELECT <feed columns> FROM lists l JOIN users u ON l.owner_id = u.id
+  WHERE l.owner_id = ? AND l.is_public = TRUE
+  ORDER BY l.created_at DESC, l.id DESC;
+  ```
+- **Response (`200 OK`):** `{ "lists": [ <feed list>, ... ] }`
+- **Errors:** `400` id is not a positive number · `404` user does not exist.
+
+### 1.9 Get Lists I Liked
+- **Method & URL:** `GET /api/v1/users/me/likes` (Auth required)
+- **Description:** Lists the logged-in user liked that they can still see (public, or their own private lists), most recently liked first. Feed fields.
+- **MySQL Query:**
+  ```sql
+  SELECT <feed columns> FROM lists l JOIN users u ON l.owner_id = u.id
+  JOIN list_likes ml ON ml.list_id = l.id AND ml.user_id = ?
+  WHERE l.is_public = TRUE OR l.owner_id = ?
+  ORDER BY ml.created_at DESC, ml.id DESC;
+  ```
+- **Response (`200 OK`):** `{ "lists": [ <feed list>, ... ] }`
+
 ---
 
 ## 2. Lists Management (`/api/v1/lists`)
@@ -233,31 +278,23 @@ In Node.js with `mysql2/promise`:
   - `category` (e.g., `travel`, `tech`, `movies`)
   - `search` (e.g., `grocery`)
   - `page` (default `1`), `limit` (default `20`)
+  - `sort`: `newest` (default) or `popular` (most likes first, ties newest first). Anything else → `400`.
 - **Description:** Returns all public lists along with owner information and like/comment counts.
-- **MySQL Query:**
+- **MySQL Query:** feed columns live in `backend/src/utils/listQueries.js` (shared with 1.8 and 1.9). Counts are correlated subqueries, not `LEFT JOIN … COUNT(DISTINCT)`, so the joins don't multiply rows.
   ```sql
-  SELECT 
-    l.id, 
-    l.title, 
-    l.category, 
-    l.is_public, 
-    l.created_at, 
-    l.forked_from_id,
-    u.id AS owner_id, 
+  SELECT
+    l.id, l.title, l.description, l.category, l.is_public, l.created_at, l.forked_from_id,
+    u.id AS owner_id,
     u.username AS owner_username,
-    COUNT(DISTINCT lk.id) AS likes_count,
-    COUNT(DISTINCT c.id) AS comments_count,
-    COUNT(DISTINCT li.id) AS items_count
+    (SELECT COUNT(*) FROM list_likes lk WHERE lk.list_id = l.id)    AS likes_count,
+    (SELECT COUNT(*) FROM list_comments c WHERE c.list_id = l.id)   AS comments_count,
+    (SELECT COUNT(*) FROM list_items li WHERE li.list_id = l.id)    AS items_count
   FROM lists l
   JOIN users u ON l.owner_id = u.id
-  LEFT JOIN list_likes lk ON lk.list_id = l.id
-  LEFT JOIN list_comments c ON c.list_id = l.id
-  LEFT JOIN list_items li ON li.list_id = l.id
   WHERE l.is_public = TRUE
     AND (? IS NULL OR l.category = ?)
     AND (? IS NULL OR l.title LIKE CONCAT('%', ?, '%'))
-  GROUP BY l.id, u.id
-  ORDER BY l.created_at DESC
+  ORDER BY l.created_at DESC, l.id DESC          -- popular: likes_count DESC, l.created_at DESC, l.id DESC
   LIMIT ? OFFSET ?;
   ```
 - **Response (`200 OK`):**
@@ -266,6 +303,7 @@ In Node.js with `mysql2/promise`:
     {
       "id": 10,
       "title": "Top 10 Sci-Fi Books",
+      "description": "My all-time favourites",
       "category": "books",
       "is_public": true,
       "owner_id": 1,
@@ -286,26 +324,31 @@ In Node.js with `mysql2/promise`:
   SELECT 
     l.id, 
     l.title, 
+    l.description,
     l.category, 
     l.is_public, 
     l.forked_from_id, 
     l.created_at,
-    COUNT(li.id) AS items_count
+    COUNT(li.id) AS items_count,
+    COUNT(CASE WHEN li.is_completed THEN 1 END) AS completed_count
   FROM lists l
   LEFT JOIN list_items li ON li.list_id = l.id
   WHERE l.owner_id = ?
   GROUP BY l.id
   ORDER BY l.created_at DESC;
   ```
+  (`COUNT(CASE …)` rather than `SUM(is_completed)`: mysql2 returns `SUM` as a DECIMAL string.)
 - **Response (`200 OK`):**
   ```json
   [
     {
       "id": 12,
       "title": "Weekend Grocery Shopping",
+      "description": null,
       "category": "shopping",
       "is_public": false,
       "items_count": 5,
+      "completed_count": 2,
       "created_at": "2026-10-14T07:12:00.000Z"
     }
   ]
@@ -350,6 +393,7 @@ In Node.js with `mysql2/promise`:
   ```json
   {
     "title": "Summer Road Trip Essentials",
+    "description": "Optional, max 500 chars",
     "category": "travel",
     "is_public": true,
     "items": [
@@ -361,7 +405,7 @@ In Node.js with `mysql2/promise`:
   ```
 - **MySQL Query:**
   ```sql
-  INSERT INTO lists (owner_id, title, category, is_public) VALUES (?, ?, ?, ?);
+  INSERT INTO lists (title, description, category, is_public, owner_id) VALUES (?, ?, ?, ?, ?);
   -- Then batch insert items with result.insertId:
   INSERT INTO list_items (list_id, title) VALUES (?, ?), (?, ?), (?, ?);
   ```
@@ -378,11 +422,12 @@ In Node.js with `mysql2/promise`:
 
 ### 2.5 Update a List
 - **Method & URL:** `PUT /api/v1/lists/:id`
-- **Description:** Update list title, category, or public/private visibility (owner only).
+- **Description:** Update list title, description, category, or public/private visibility (owner only). Send only the fields to change; an empty `description` clears it. Description over 500 chars → `400`.
 - **Request Body:**
   ```json
   {
     "title": "Updated Title",
+    "description": "What this list is for",
     "category": "productivity",
     "is_public": false
   }
@@ -416,8 +461,8 @@ In Node.js with `mysql2/promise`:
 - **MySQL Queries:**
   ```sql
   -- 1. Insert new list:
-  INSERT INTO lists (owner_id, title, category, is_public, forked_from_id)
-  SELECT ?, title, category, FALSE, id
+  INSERT INTO lists (owner_id, title, description, category, is_public, forked_from_id)
+  SELECT ?, title, description, category, FALSE, id
   FROM lists
   WHERE id = ? AND is_public = TRUE;
 

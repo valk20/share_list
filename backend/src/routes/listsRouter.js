@@ -5,6 +5,7 @@ import { pool } from "../config/db.js";
 import { configServer } from "../config/config.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { findList, toBoolean } from "../utils/access.js";
+import { FEED_COLUMNS, FEED_FROM, FEED_SORTS, parseDescription } from "../utils/listQueries.js";
 
 const router = express.Router();
 
@@ -16,29 +17,20 @@ router.get("/lists", async (req, res) => {
     const limit = Math.max(1, parseInt(req.query.limit, 10) || 20);
     const offset = (page - 1) * limit;
 
+    // ?sort=newest (default) | popular. Only whitelisted ORDER BY clauses reach the SQL.
+    const sort = req.query.sort || "newest";
+    if (!Object.hasOwn(FEED_SORTS, sort)) {
+      return res.status(400).json({ message: "sort must be 'newest' or 'popular'" });
+    }
+    const orderBy = FEED_SORTS[sort];
+
     const query = `
-            SELECT 
-                l.id, 
-                l.title, 
-                l.category, 
-                l.is_public, 
-                l.created_at, 
-                l.forked_from_id,
-                u.id AS owner_id, 
-                u.username AS owner_username,
-                COUNT(DISTINCT lk.id) AS likes_count,
-                COUNT(DISTINCT c.id) AS comments_count,
-                COUNT(DISTINCT li.id) AS items_count
-            FROM lists l
-            JOIN users u ON l.owner_id = u.id
-            LEFT JOIN list_likes lk ON lk.list_id = l.id
-            LEFT JOIN list_comments c ON c.list_id = l.id
-            LEFT JOIN list_items li ON li.list_id = l.id
+            SELECT ${FEED_COLUMNS}
+            ${FEED_FROM}
             WHERE l.is_public = TRUE
               AND (? IS NULL OR l.category = ?)
               AND (? IS NULL OR l.title LIKE CONCAT('%', ?, '%'))
-            GROUP BY l.id, u.id
-            ORDER BY l.created_at DESC
+            ORDER BY ${orderBy}
             LIMIT ? OFFSET ?;
         `;
 
@@ -68,12 +60,14 @@ router.get(
       const [rows] = await pool.query(
         `SELECT 
                 l.id, 
-                l.title, 
-                l.category, 
-                l.is_public, 
-                l.forked_from_id, 
+                l.title,
+                l.description,
+                l.category,
+                l.is_public,
+                l.forked_from_id,
                 l.created_at,
-                COUNT(li.id) AS items_count
+                COUNT(li.id) AS items_count,
+                COUNT(CASE WHEN li.is_completed THEN 1 END) AS completed_count
             FROM lists l
             LEFT JOIN list_items li ON li.list_id = l.id
             WHERE l.owner_id = ?
@@ -142,6 +136,10 @@ router.get("/lists/:id", async (req, res) => {
 router.post("/lists", authMiddleware, async (req, res) => {
   try {
     const { title, category, is_public, items } = req.body;
+    const description = parseDescription(req.body.description);
+    if (description.error) {
+      return res.status(400).json({ message: description.error });
+    }
     const isPublic =
       is_public === "true" ||
       is_public === true ||
@@ -153,8 +151,8 @@ router.post("/lists", authMiddleware, async (req, res) => {
     }
 
     const [result] = await pool.query(
-      "INSERT INTO lists (title, category, is_public, owner_id) VALUES (?, ?, ?, ?)",
-      [title, category, isPublic, req.user.id],
+      "INSERT INTO lists (title, description, category, is_public, owner_id) VALUES (?, ?, ?, ?, ?)",
+      [title, description.value, category, isPublic, req.user.id],
     );
 
     const listId = result.insertId;
@@ -174,6 +172,7 @@ router.post("/lists", authMiddleware, async (req, res) => {
       list: {
         id: listId,
         title,
+        description: description.value,
         category,
         isPublic,
         owner_id: req.user.id,
@@ -186,11 +185,11 @@ router.post("/lists", authMiddleware, async (req, res) => {
   }
 });
 
-// PUT /lists/:id - change title, category or visibility. Owner only.
+// PUT /lists/:id - change title, description, category or visibility. Owner only.
 router.put("/lists/:id", authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, category, is_public } = req.body || {};
+    const { title, description, category, is_public } = req.body || {};
 
     const list = await findList(id);
     if (!list) {
@@ -210,6 +209,14 @@ router.put("/lists/:id", authMiddleware, async (req, res) => {
       }
       fields.push("title = ?");
       values.push(title.trim());
+    }
+    if (description !== undefined) {
+      const parsed = parseDescription(description);
+      if (parsed.error) {
+        return res.status(400).json({ message: parsed.error });
+      }
+      fields.push("description = ?");
+      values.push(parsed.value);
     }
     if (category !== undefined) {
       fields.push("category = ?");
@@ -273,8 +280,8 @@ router.post("/lists/:id/fork", authMiddleware, async (req, res) => {
     await connection.beginTransaction();
 
     const [result] = await connection.query(
-      `INSERT INTO lists (owner_id, title, category, is_public, forked_from_id)
-       SELECT ?, title, category, FALSE, id
+      `INSERT INTO lists (owner_id, title, description, category, is_public, forked_from_id)
+       SELECT ?, title, description, category, FALSE, id
        FROM lists
        WHERE id = ?`,
       [req.user.id, id],

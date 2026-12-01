@@ -39,18 +39,20 @@
 
 ## Phase 5: Backend Gaps (frontend already calls these)
 
-- [ ] `PUT /users/me` — edit username / email
-- [ ] `GET /users/:id/lists` — a user's public lists
-- [ ] `GET /users/me/likes` — lists I liked
-- [ ] `?sort=popular|newest` on `GET /lists`
-- [ ] `lists.description` column + API support
-- [ ] `completed_count` in `GET /lists/my-lists`
+- [x] `PUT /users/me` — edit username / email
+- [x] `GET /users/:id/lists` — a user's public lists
+- [x] `GET /users/me/likes` — lists I liked
+- [x] `?sort=popular|newest` on `GET /lists`
+- [x] `lists.description` column + API support (+ migration for existing volumes)
+- [x] `completed_count` in `GET /lists/my-lists`
 
 ## Phase 6: Quality & Hardening
 
 - [ ] Backend test suite (e.g. vitest + supertest): auth, ownership 403s, fork, cascades
-- [ ] Stop returning email from public `GET /users/:id`
+- [x] Stop returning email from public `GET /users/:id`
 - [ ] Un-ignore `.env.example` so clones get the template
-- [ ] Input validation on request bodies (lengths, types)
+- [ ] Input validation on request bodies (lengths, types) — done for description, profile update and `sort`; still missing on register, list title/category, items, comments
+- [ ] Cap `limit` on `GET /lists` (today any value is accepted, e.g. `limit=100000`)
+- [ ] Migrations: `db/migrations/` exists but is run by hand; consider a small runner or a `schema_version` table
 - [x] Frontend unit tests (vitest) for services, pagination, i18n format
 - [x] Grafana dashboards (overview, aggregations, architecture map)
