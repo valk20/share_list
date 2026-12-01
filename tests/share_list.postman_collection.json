@@ -659,7 +659,8 @@
 									"pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
 									"const user = pm.response.json().user;",
 									"pm.test(\"Is user B\", () => pm.expect(user.username).to.eql(pm.collectionVariables.get(\"usernameB\")));",
-									"pm.test(\"Never returns the password\", () => pm.expect(user).to.not.have.property(\"password_hash\"));"
+									"pm.test(\"Never returns the password\", () => pm.expect(user).to.not.have.property(\"password_hash\"));",
+									"pm.test(\"Public profile hides the email\", () => pm.expect(user).to.not.have.property(\"email\"));"
 								]
 							}
 						}
@@ -712,6 +713,185 @@
 						},
 						"auth": {
 							"type": "noauth"
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update my profile (username)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+									"const body = pm.response.json();",
+									"pm.test(\"Username changed\", () => pm.expect(body.user.username).to.eql(pm.collectionVariables.get(\"usernameA\") + \"_x\"));",
+									"pm.test(\"Returns a fresh token\", () => pm.expect(body.token).to.be.a(\"string\"));",
+									"pm.test(\"Never returns the password\", () => pm.expect(body.user).to.not.have.property(\"password_hash\"));",
+									"pm.collectionVariables.set(\"usernameA\", body.user.username);",
+									"pm.collectionVariables.set(\"tokenA\", body.token);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/users/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"me"
+							]
+						},
+						"description": "PUT /users/me - send `username` and/or `email`. Returns the updated user and a fresh token.",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"username\": \"{{usernameA}}_x\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update my profile to a taken username (409)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/users/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"me"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"username\": \"{{usernameB}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update my profile with a bad email (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/users/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"me"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"not-an-email\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update my profile with empty body (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/users/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"me"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
 						}
 					},
 					"response": []
@@ -954,6 +1134,82 @@
 					"response": []
 				},
 				{
+					"name": "Get public feed sorted by popular",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+									"const likes = pm.response.json().lists.map((l) => Number(l.likes_count));",
+									"pm.test(\"Ordered by likes, most first\", () => pm.expect(likes).to.eql([...likes].sort((a, b) => b - a)));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/lists?sort=popular",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"lists"
+							],
+							"query": [
+								{
+									"key": "sort",
+									"value": "popular"
+								}
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get public feed with an unknown sort (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/lists?sort=random",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"lists"
+							],
+							"query": [
+								{
+									"key": "sort",
+									"value": "random"
+								}
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"response": []
+				},
+				{
 					"name": "Get my lists",
 					"event": [
 						{
@@ -967,6 +1223,10 @@
 									"    const found = lists.find((l) => l.id === pm.collectionVariables.get(\"listId\"));",
 									"    pm.expect(found).to.exist;",
 									"    pm.expect(Number(found.items_count)).to.eql(2);",
+									"});",
+									"pm.test(\"Sends completed_count\", () => {",
+									"    const found = lists.find((l) => l.id === pm.collectionVariables.get(\"listId\"));",
+									"    pm.expect(Number(found.completed_count)).to.be.within(0, Number(found.items_count));",
 									"});"
 								]
 							}
@@ -1213,6 +1473,92 @@
 					"response": []
 				},
 				{
+					"name": "Update list description",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/lists/{{listId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"lists",
+								"{{listId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"description\": \"Things to pack before leaving\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update list with a too-long description (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/lists/{{listId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"lists",
+								"{{listId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"description\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": []
+				},
+				{
 					"name": "Get list after update",
 					"event": [
 						{
@@ -1225,7 +1571,8 @@
 									"pm.test(\"Title and category changed\", () => {",
 									"    pm.expect(list.title).to.eql(\"Postman test list (edited)\");",
 									"    pm.expect(list.category).to.eql(\"Travel\");",
-									"});"
+									"});",
+									"pm.test(\"Has the new description\", () => pm.expect(pm.response.json().description).to.eql(\"Things to pack before leaving\"));"
 								]
 							}
 						}
@@ -1242,6 +1589,75 @@
 								"lists",
 								"{{listId}}"
 							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get a user's public lists",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+									"const lists = pm.response.json().lists;",
+									"pm.test(\"Only public lists\", () => lists.forEach((l) => pm.expect(Boolean(l.is_public)).to.eql(true)));",
+									"pm.test(\"Contains the (now public) test list\", () => pm.expect(lists.map((l) => l.id)).to.include(pm.collectionVariables.get(\"listId\")));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/users/{{userIdA}}/lists",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"{{userIdA}}",
+								"lists"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get lists of a user that does not exist (404)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/users/999999999/lists",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"999999999",
+								"lists"
+							]
+						},
+						"auth": {
+							"type": "noauth"
 						}
 					},
 					"response": []
@@ -1943,6 +2359,80 @@
 									"type": "string"
 								}
 							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get my liked lists (user B)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Contains the liked list\", () => pm.expect(pm.response.json().lists.map((l) => l.id)).to.include(pm.collectionVariables.get(\"listId\")));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/users/me/likes",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"me",
+								"likes"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{tokenB}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get my liked lists without token (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status is 401\", () => pm.response.to.have.status(401));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/users/me/likes",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"users",
+								"me",
+								"likes"
+							]
+						},
+						"auth": {
+							"type": "noauth"
 						}
 					},
 					"response": []

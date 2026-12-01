@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckSquare, Heart, MessageCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { getUserById, getUserLists, type UserProfile } from '../services/userService';
+import { getUserById, getUserLists, type PublicUser } from '../services/userService';
 import type { FeedList } from '../services/listService';
 import { ApiError } from '../services/apiClient';
 import { categoryLabel } from '../constants/categories';
@@ -12,15 +12,14 @@ import { SkeletonCard, SkeletonLine } from '../components/common/Skeleton';
 
 /**
  * Public page of one user: name, join date and their public lists.
- * Uses GET /users/:id (exists) and GET /users/:id/lists (backend to-do).
- * The email is never shown here, even though GET /users/:id currently returns it.
+ * Uses GET /users/:id (no email) and GET /users/:id/lists (public lists only).
  */
 export const UserPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user: me } = useAuth();
   const { t, language } = useLanguage();
 
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState<PublicUser | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [lists, setLists] = useState<FeedList[] | null>(null);
   const [listsError, setListsError] = useState<string | null>(null);
