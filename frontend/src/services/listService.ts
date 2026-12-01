@@ -19,7 +19,7 @@ export interface FeedList {
   likes_count: number;
   comments_count: number;
   items_count: number;
-  /** NOT sent by the backend yet (see backend to-do): short text about the list */
+  /** Short text about the list (max 500 chars), null when empty */
   description?: string | null;
 }
 
@@ -32,9 +32,9 @@ export interface MyList {
   forked_from_id: number | null;
   created_at: string;
   items_count: number;
-  /** NOT sent by the backend yet (see backend to-do) */
+  /** Short text about the list, null when empty */
   description?: string | null;
-  /** NOT sent by the backend yet: how many items are ticked, for a progress bar */
+  /** How many items are ticked, for a progress bar */
   completed_count?: number;
 }
 
@@ -56,13 +56,13 @@ export interface ListDetail {
   forked_from_id: number | null;
   created_at: string;
   items: ListItem[];
-  /** NOT sent by the backend yet (see backend to-do) */
+  /** Short text about the list, null when empty */
   description?: string | null;
 }
 
 export interface CreateListPayload {
   title: string;
-  /** Ignored by the backend until lists.description exists (see backend to-do) */
+  /** Optional, max 500 chars */
   description?: string;
   category: string;
   is_public: boolean;
@@ -77,7 +77,7 @@ export interface CreateListResponse {
 export interface FeedFilters {
   category?: string;
   search?: string;
-  /** Ignored by the backend until it supports ?sort= (see backend to-do); newest is the default */
+  /** newest (default) or popular = most liked first; anything else is a 400 */
   sort?: 'newest' | 'popular';
   page?: number;
   limit?: number;

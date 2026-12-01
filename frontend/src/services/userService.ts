@@ -18,14 +18,17 @@ export async function getCurrentUser(token: string): Promise<UserProfile> {
   return data.user;
 }
 
+/** What anyone can see about a user: GET /users/:id never sends the email. */
+export type PublicUser = Omit<UserProfile, 'email'>;
+
 /** Public profile of any user by id. */
-export async function getUserById(id: string | number): Promise<UserProfile> {
-  const data = await apiRequest<{ user: UserProfile }>(`/users/${id}`);
+export async function getUserById(id: string | number): Promise<PublicUser> {
+  const data = await apiRequest<{ user: PublicUser }>(`/users/${id}`);
   return data.user;
 }
 
 // ---------------------------------------------------------------------------
-// Account deletion. NOT in docs/06_API_ROUTES.md yet - proposed contract:
+// Account deletion:
 //   GET    /users/me/stats -> { lists_count, items_count, comments_count, likes_count }
 //   DELETE /users/me       -> { message }   (DB cascades lists, items, likes, comments)
 // ---------------------------------------------------------------------------
@@ -50,8 +53,7 @@ export async function deleteMyAccount(token: string): Promise<{ message: string 
 }
 
 // ---------------------------------------------------------------------------
-// NOT in the backend yet (see the backend to-do artifact). Until they exist the
-// UI shows "not available on the server yet" in the place that needs them.
+// Profile editing, a user's public lists and my liked lists (added 2026-12-01).
 // ---------------------------------------------------------------------------
 
 export interface UpdateMePayload {

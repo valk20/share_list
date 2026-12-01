@@ -2,6 +2,29 @@
 
 > Newest first. Record **what changed and why** (decisions, trade-offs) — not a file-by-file diff; git has that.
 
+## [2026-12-01] - Backend gaps closed (roadmap phase 5)
+
+### Added
+
+- `PUT /users/me`, `GET /users/:id/lists`, `GET /users/me/likes`, `?sort=newest|popular` on `GET /lists`, `completed_count` on my-lists, `lists.description` (create, edit, fork, every read).
+- `backend/src/utils/listQueries.js`: one definition of the "feed fields" SELECT, shared by the three feed-shaped endpoints.
+- `db/migrations/2026-12-01-lists-description.sql` for databases created before this change.
+- Postman: requests for every new endpoint and its error cases.
+
+### Changed
+
+- `GET /users/:id` no longer returns `email` (privacy fix). Frontend has a `PublicUser` type for it.
+- Feed counts use correlated subqueries instead of `LEFT JOIN likes/comments/items` + `COUNT(DISTINCT)`; the old joins multiplied rows (likes × comments × items) before grouping.
+
+### Decided
+
+- `description` is `VARCHAR(500)`, not `TEXT`: matches the UI limit and lets the DB enforce it.
+- `PUT /users/me` returns a fresh token because the JWT embeds username/email; nothing server-side reads those claims, so the old token keeps working too.
+- `GET /users/me/likes` includes my own private lists I liked (I can still open them), ordered by when I liked them.
+- Unknown `sort` values are a `400` rather than silently falling back, so typos show up.
+- `completed_count` uses `COUNT(CASE …)` because mysql2 returns `SUM()` as a DECIMAL string.
+- Work done on branch `worktree-feat-backend-gaps` (background-job worktree), for the user to review and merge.
+
 ## [2026-11-30] - Agent handoff system & docs refresh
 
 ### Added
