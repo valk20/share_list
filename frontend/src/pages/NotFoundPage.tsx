@@ -1,18 +1,18 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 export const NotFoundPage: React.FC = () => {
+  const { t } = useLanguage();
   return (
-    <div style={{ maxWidth: '480px', margin: '80px auto', padding: '0 20px', textAlign: 'center' }}>
-      <div className="glass-panel" style={{ padding: '40px' }}>
-        <h1 style={{ fontSize: '3rem', fontWeight: 800, color: '#6366f1', marginBottom: '8px' }}>404</h1>
-        <h2 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '10px' }}>Page Not Found</h2>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '24px' }}>
-          The checklist or page you are looking for does not exist or has been moved.
-        </p>
-        <Link to="/feed" className="btn btn-primary" style={{ textDecoration: 'none' }}>
-          <ArrowLeft size={16} /> Return to Feed
+    <div className="page page-auth-gate">
+      <div className="glass-panel empty-state">
+        <p className="big-404" aria-hidden="true">404</p>
+        <h1 className="empty-title">{t.notFoundTitle}</h1>
+        <p className="muted-text">{t.notFoundText}</p>
+        <Link to="/feed" className="btn btn-primary">
+          <ArrowLeft size={16} className="flip-rtl" /> {t.backToFeed}
         </Link>
       </div>
     </div>

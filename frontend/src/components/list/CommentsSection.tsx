@@ -2,17 +2,24 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageCircle, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 import { getComments, addComment, deleteComment, type ListComment } from '../../services/socialService';
-import { describeError } from '../../services/apiClient';
+import { fmt, formatDate, errorText } from '../../i18n/format';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { SkeletonRows } from '../common/Skeleton';
 
 interface CommentsSectionProps {
   listId: number;
   listOwnerId: number;
 }
 
+const MAX_COMMENT = 1000;
+
 export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOwnerId }) => {
   const { user, token } = useAuth();
+  const { t } = useLanguage();
+  const { showToast } = useToast();
 
   const [comments, setComments] = useState<ListComment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -26,12 +33,13 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOw
 
   useEffect(() => {
     let ignore = false;
-    getComments(listId)
+    // Send the token: the backend only shows comments of a private list to its owner
+    getComments(listId, token)
       .then((data) => {
         if (!ignore) setComments(data);
       })
       .catch((err) => {
-        if (!ignore) setLoadError(describeError(err, 'Could not load comments.'));
+        if (!ignore) setLoadError(errorText(err, t, t.errCommentsLoad));
       })
       .finally(() => {
         if (!ignore) setIsLoading(false);
@@ -39,7 +47,9 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOw
     return () => {
       ignore = true;
     };
-  }, [listId]);
+    // t is left out on purpose: switching language should not reload the comments
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listId, token]);
 
   const handlePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,7 +59,7 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOw
     setIsPosting(true);
     try {
       const created = await addComment(listId, content, token);
-      // The POST response may not include the username, so fill it in from the logged-in user
+      // The POST response has no username, so fill it in from the logged-in user
       setComments((prev) => [
         ...prev,
         {
@@ -61,8 +71,9 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOw
         },
       ]);
       setText('');
+      showToast(t.toastCommentPosted);
     } catch (err) {
-      setPostError(describeError(err, 'Could not post the comment.'));
+      setPostError(errorText(err, t, t.errCommentPost));
     } finally {
       setIsPosting(false);
     }
@@ -76,8 +87,9 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOw
       await deleteComment(toDelete.id, token);
       setComments((prev) => prev.filter((c) => c.id !== toDelete.id));
       setToDelete(null);
+      showToast(t.toastCommentDeleted);
     } catch (err) {
-      setDeleteError(describeError(err, 'Could not delete the comment.'));
+      setDeleteError(errorText(err, t, t.errCommentDelete));
     } finally {
       setIsDeleting(false);
     }
@@ -87,32 +99,29 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOw
   const canDelete = (c: ListComment) => Boolean(user && (user.id === c.user_id || user.id === listOwnerId));
 
   return (
-    <section className="glass-panel" style={{ padding: '24px', marginTop: '20px' }}>
-      <h2 style={{ fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-        <MessageCircle size={18} color="var(--accent-primary)" /> Comments ({comments.length})
+    <section className="glass-panel" style={{ padding: '24px', marginTop: '20px' }} aria-labelledby="comments-title">
+      <h2 id="comments-title" className="section-title">
+        <MessageCircle size={18} color="var(--accent-primary)" /> {fmt(t.commentsTitle, { n: comments.length })}
       </h2>
 
-      {isLoading && <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Loading comments...</p>}
-      {!isLoading && loadError && <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>{loadError}</p>}
-      {!isLoading && !loadError && comments.length === 0 && (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No comments yet. Be the first!</p>
-      )}
+      {isLoading && <SkeletonRows count={2} />}
+      {!isLoading && loadError && <p className="muted-text">{loadError}</p>}
+      {!isLoading && !loadError && comments.length === 0 && <p className="muted-text">{t.noComments}</p>}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <ul className="item-list">
         {comments.map((c) => (
-          <div key={c.id} className="comment-row">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                @{c.username}
-                <span style={{ fontWeight: 400, color: 'var(--text-dim)', marginInlineStart: '8px' }}>
-                  {new Date(c.created_at).toLocaleString()}
-                </span>
+          <li key={c.id} className="comment-row">
+            <div className="comment-head">
+              <span>
+                {/* <bdi> isolates each part, so an English name next to a Hebrew date does not get mixed up */}
+                <Link to={`/users/${c.user_id}`} className="comment-author"><bdi>@{c.username}</bdi></Link>
+                <time dateTime={c.created_at} className="comment-date"><bdi>{formatDate(c.created_at, t.locale)}</bdi></time>
               </span>
               {canDelete(c) && (
                 <button
                   type="button"
                   className="icon-btn danger"
-                  aria-label="Delete comment"
+                  aria-label={t.deleteComment}
                   onClick={() => {
                     setDeleteError(null);
                     setToDelete(c);
@@ -122,27 +131,41 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOw
                 </button>
               )}
             </div>
-            <p style={{ fontSize: '0.9rem', color: 'var(--row-text)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.content}</p>
-          </div>
+            {/* dir="auto": a Hebrew comment on an English page (or the opposite) still reads correctly */}
+            <p dir="auto" className="comment-body">{c.content}</p>
+          </li>
         ))}
-      </div>
+      </ul>
 
       {user ? (
         !loadError && (
           <form onSubmit={handlePost} style={{ marginTop: '14px' }}>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+              <textarea
                 className="form-input"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Write a comment..."
-                maxLength={1000}
+                onKeyDown={(e) => {
+                  // Ctrl/Cmd + Enter posts; plain Enter makes a new line
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handlePost(e);
+                }}
+                placeholder={t.commentPlaceholder}
+                aria-label={t.commentPlaceholder}
+                maxLength={MAX_COMMENT}
+                rows={2}
+                dir="auto"
                 disabled={isPosting}
+                style={{ resize: 'vertical', minHeight: '44px' }}
               />
               <button type="submit" className="btn btn-primary" disabled={isPosting || !text.trim()}>
-                <Send size={15} /> {isPosting ? 'Posting...' : 'Post'}
+                <Send size={15} className="flip-rtl" /> {isPosting ? t.posting : t.post}
               </button>
             </div>
+            {text.length > MAX_COMMENT * 0.8 && (
+              <p className="muted-text" style={{ fontSize: '0.75rem', marginTop: '4px' }}>
+                {fmt(t.charsLeft, { n: MAX_COMMENT - text.length })}
+              </p>
+            )}
             {postError && (
               <p role="alert" className="alert-error" style={{ marginTop: '10px' }}>
                 {postError}
@@ -151,21 +174,21 @@ export const CommentsSection: React.FC<CommentsSectionProps> = ({ listId, listOw
           </form>
         )
       ) : (
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '14px' }}>
-          <Link to="/login">Sign in</Link> to leave a comment.
+        <p className="muted-text" style={{ marginTop: '14px' }}>
+          <Link to="/login">{t.signInToComment}</Link>
         </p>
       )}
 
       <ConfirmDialog
         open={toDelete !== null}
-        title="Delete comment?"
-        confirmLabel="Delete comment"
+        title={t.deleteCommentTitle}
+        confirmLabel={t.deleteComment}
         isWorking={isDeleting}
         error={deleteError}
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}
       >
-        This comment will be permanently removed.
+        {t.deleteCommentBody}
       </ConfirmDialog>
     </section>
   );

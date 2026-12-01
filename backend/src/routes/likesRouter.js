@@ -40,7 +40,7 @@ router.post("/lists/:listId/likes/toggle", authMiddleware, async (req, res) => {
 
     res.status(200).json({ liked, likes_count: Number(countRows[0].likes_count) });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: POST /lists/:listId/likes/toggle", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -66,7 +66,7 @@ router.get("/lists/:listId/likes", async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: GET /lists/:listId/likes", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });

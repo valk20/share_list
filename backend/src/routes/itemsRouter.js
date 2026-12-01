@@ -48,7 +48,7 @@ router.post("/lists/:listId/items", authMiddleware, async (req, res) => {
       is_completed: false,
     });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: POST /lists/:listId/items", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -74,7 +74,7 @@ router.patch("/items/:id/toggle", authMiddleware, async (req, res) => {
     await pool.query("UPDATE list_items SET is_completed = ? WHERE id = ?", [isCompleted, id]);
     res.status(200).json({ message: "Item updated successfully" });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: PATCH /items/:id/toggle", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -100,7 +100,7 @@ router.put("/items/:id", authMiddleware, async (req, res) => {
     await pool.query("UPDATE list_items SET title = ? WHERE id = ?", [title, id]);
     res.status(200).json({ message: "Item updated successfully" });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: PUT /items/:id", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -121,7 +121,7 @@ router.delete("/items/:id", authMiddleware, async (req, res) => {
     await pool.query("DELETE FROM list_items WHERE id = ?", [id]);
     res.status(200).json({ message: "Item deleted successfully" });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: DELETE /items/:id", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });

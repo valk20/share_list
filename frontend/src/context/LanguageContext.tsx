@@ -1,10 +1,12 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { translations, type Language, type Translations } from '../i18n/translations';
+import { appStrings, type AppStrings } from '../i18n/appStrings';
 
 interface LanguageContextType {
   language: Language;
   direction: 'ltr' | 'rtl';
-  t: Translations;
+  /** All UI text in the current language: auth/navbar strings + app page strings */
+  t: Translations & AppStrings;
   setLanguage: (lang: Language) => void;
   toggleLanguage: () => void;
 }
@@ -20,6 +22,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
 
   const direction: 'ltr' | 'rtl' = language === 'he' ? 'rtl' : 'ltr';
+  // One object per language (useMemo), so `t` only changes when the language changes
+  const t = useMemo(() => ({ ...translations[language], ...appStrings[language] }), [language]);
 
   useEffect(() => {
     document.documentElement.setAttribute('dir', direction);
@@ -40,7 +44,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       value={{
         language,
         direction,
-        t: translations[language],
+        t,
         setLanguage,
         toggleLanguage,
       }}

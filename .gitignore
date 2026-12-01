@@ -9,3 +9,5 @@ package-lock.json
 .env.example
 
 node_modules
+# Personal agent instructions (Claude Code)
+CLAUDE.local.md

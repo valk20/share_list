@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { errorText } from '../i18n/format';
 
 export const AuthPage: React.FC = () => {
   const { login, register, isAuthenticated, user } = useAuth();
@@ -65,11 +66,8 @@ export const AuthPage: React.FC = () => {
       setSuccessMessage(t.welcomeBack.replace('{username}', session.user.username));
       setTimeout(() => navigate(from, { replace: true }), 700);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage('Authentication failed. Please verify credentials.');
-      }
+      // errorText translates login errors (wrong password, offline...) to the current language
+      setErrorMessage(errorText(err, t, t.errWrongLogin));
     } finally {
       setIsLoading(false);
     }
@@ -102,11 +100,7 @@ export const AuthPage: React.FC = () => {
       setSuccessMessage(t.accountCreated.replace('{username}', session.user.username));
       setTimeout(() => navigate(from, { replace: true }), 700);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage('Registration failed. Please try again.');
-      }
+      setErrorMessage(errorText(err, t, t.errRegister));
     } finally {
       setIsLoading(false);
     }
@@ -381,7 +375,7 @@ export const AuthPage: React.FC = () => {
                       cursor: 'pointer',
                       ...toggleEyePositionStyle,
                     }}
-                    aria-label="Toggle password visibility"
+                    aria-label={t.togglePassword}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -529,7 +523,7 @@ export const AuthPage: React.FC = () => {
                       cursor: 'pointer',
                       ...toggleEyePositionStyle,
                     }}
-                    aria-label="Toggle password visibility"
+                    aria-label={t.togglePassword}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -575,7 +569,7 @@ export const AuthPage: React.FC = () => {
                       cursor: 'pointer',
                       ...toggleEyePositionStyle,
                     }}
-                    aria-label="Toggle password visibility"
+                    aria-label={t.togglePassword}
                   >
                     {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>

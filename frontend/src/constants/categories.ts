@@ -4,6 +4,31 @@
  */
 export const LIST_CATEGORIES = ['travel', 'books', 'movies', 'tech', 'fitness', 'shopping', 'productivity'] as const;
 
-/** "travel" -> "Travel" for display */
-export const categoryLabel = (category: string | null | undefined): string =>
-  category ? category.charAt(0).toUpperCase() + category.slice(1) : 'General';
+const LABELS: Record<'en' | 'he', Record<string, string>> = {
+  en: {
+    travel: 'Travel',
+    books: 'Books',
+    movies: 'Movies',
+    tech: 'Tech',
+    fitness: 'Fitness',
+    shopping: 'Shopping',
+    productivity: 'Productivity',
+    general: 'General',
+  },
+  he: {
+    travel: 'טיולים',
+    books: 'ספרים',
+    movies: 'סרטים',
+    tech: 'טכנולוגיה',
+    fitness: 'כושר',
+    shopping: 'קניות',
+    productivity: 'פרודוקטיביות',
+    general: 'כללי',
+  },
+};
+
+/** "travel" -> "Travel" / "טיולים". Unknown categories are shown capitalized; none -> General. */
+export function categoryLabel(category: string | null | undefined, language: 'en' | 'he' = 'en'): string {
+  if (!category) return LABELS[language].general;
+  return LABELS[language][category] ?? category.charAt(0).toUpperCase() + category.slice(1);
+}

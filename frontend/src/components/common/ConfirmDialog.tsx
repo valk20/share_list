@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
+import { fmt } from '../../i18n/format';
 
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
   children?: React.ReactNode;    // the message / details shown in the popup
-  confirmLabel?: string;
-  cancelLabel?: string;
+  confirmLabel: string;          // say exactly what happens: "Delete list", not "OK"
   /** If set, the user must type this exact word before the confirm button unlocks */
   requireText?: string;
   isWorking?: boolean;           // request in progress: disable buttons
@@ -32,14 +33,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = (props) =>
 const DialogContent: React.FC<ConfirmDialogProps> = ({
   title,
   children,
-  confirmLabel = 'Delete',
-  cancelLabel = 'Cancel',
+  confirmLabel,
   requireText,
   isWorking = false,
   error,
   onConfirm,
   onCancel,
 }) => {
+  const { t, direction } = useLanguage();
   const [typed, setTyped] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -67,9 +68,12 @@ const DialogContent: React.FC<ConfirmDialogProps> = ({
   }, []);
 
   const canConfirm = !isWorking && (!requireText || typed.trim() === requireText);
+  // The word to type is split around {word} so it can be styled on its own
+  const [typeBefore, typeAfter] = t.typeToConfirm.split('{word}');
 
   return (
-    <div className="modal-overlay" onMouseDown={() => !isWorking && onCancel()}>
+    // dir: the popup is moved to <body>, so it repeats the page direction itself
+    <div className="modal-overlay" dir={direction} onMouseDown={() => !isWorking && onCancel()}>
       <div
         className="modal-panel"
         role="dialog"
@@ -85,7 +89,7 @@ const DialogContent: React.FC<ConfirmDialogProps> = ({
           >
             <AlertTriangle size={20} /> {title}
           </h2>
-          <button type="button" className="icon-btn" onClick={onCancel} disabled={isWorking} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onCancel} disabled={isWorking} aria-label={t.close}>
             <X size={16} />
           </button>
         </div>
@@ -103,18 +107,22 @@ const DialogContent: React.FC<ConfirmDialogProps> = ({
             <div className="form-group">
               <label className="form-label" htmlFor="confirm-dialog-input">
                 <span>
-                  Type <strong style={{ color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>{requireText}</strong> to continue
+                  {typeBefore}
+                  <strong dir="ltr" style={{ color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>{requireText}</strong>
+                  {typeAfter}
                 </span>
               </label>
               <input
                 id="confirm-dialog-input"
                 ref={inputRef}
                 className="form-input"
+                dir="ltr"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 autoComplete="off"
                 spellCheck={false}
                 disabled={isWorking}
+                aria-label={fmt(t.typeToConfirm, { word: requireText })}
               />
             </div>
           )}
@@ -127,10 +135,10 @@ const DialogContent: React.FC<ConfirmDialogProps> = ({
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <button ref={cancelRef} type="button" className="btn btn-secondary btn-sm" onClick={onCancel} disabled={isWorking}>
-              {cancelLabel}
+              {t.cancel}
             </button>
             <button type="submit" className="btn btn-danger-solid btn-sm" disabled={!canConfirm}>
-              {isWorking ? 'Working...' : confirmLabel}
+              {isWorking ? t.working : confirmLabel}
             </button>
           </div>
         </form>

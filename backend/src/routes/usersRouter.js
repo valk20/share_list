@@ -37,6 +37,7 @@ router.post("/auth/register", async (req, res) => {
     const newUser = { id: result.insertId, username, email };
     const token = generateToken(newUser);
 
+    req.log.info("User registered", { userId: newUser.id });
     res.status(201).json({
       message: "User registered successfully",
       user: newUser,
@@ -44,16 +45,14 @@ router.post("/auth/register", async (req, res) => {
     });
   } catch (error) {
     if (error.errno === 1062 || error.code === "ER_DUP_ENTRY") {
+      req.log.warn("Registration rejected: username or email already exists");
       return res
         .status(409)
         .json({ message: "Username or email already exists" });
     }
 
-    console.error(error);
-    res.status(500).json({
-      message: "Error registering user",
-      sqlMessage: error.sqlMessage,
-    });
+    req.log.error("Route handler failed: POST /auth/register", { error });
+    res.status(500).json({ message: "Error registering user" });
   }
 });
 
@@ -74,17 +73,20 @@ router.post("/auth/login", async (req, res) => {
     );
 
     if (rows.length === 0) {
+      req.log.warn("Login failed", { reason: "user_not_found" });
       return res.status(401).json({ message: "Username or email not found" });
     }
 
     const user = rows[0];
 
     if (user.password_hash !== passwordHash) {
+      req.log.warn("Login failed", { reason: "wrong_password", userId: user.id });
       return res.status(401).json({ message: "Invalid password" });
     }
 
     const token = generateToken(user);
 
+    req.log.info("User logged in", { userId: user.id });
     res.status(200).json({
       message: "User logged in successfully",
       user: {
@@ -95,7 +97,7 @@ router.post("/auth/login", async (req, res) => {
       token,
     });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: POST /auth/login", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -116,7 +118,7 @@ router.get("/users/me", authMiddleware, async (req, res) => {
       user: rows[0],
     });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: GET /users/me", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -142,7 +144,7 @@ router.get("/users/me/stats", authMiddleware, async (req, res) => {
       likes_count: Number(stats.likes_count),
     });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: GET /users/me/stats", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -157,9 +159,10 @@ router.delete("/users/me", authMiddleware, async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
+    req.log.info("Account deleted", { userId: req.user.id });
     res.status(200).json({ message: "Account deleted successfully" });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: DELETE /users/me", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -181,7 +184,7 @@ router.get("/users/:id", async (req, res) => {
       },
     });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: GET /users/:id", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -198,9 +201,10 @@ router.delete("/users/:id", authMiddleware, async (req, res) => {
     }
 
     await pool.query("DELETE FROM users WHERE id = ?", [id]);
+    req.log.info("Account deleted", { userId: Number(id) });
     res.status(200).json({ message: "User deleted successfully" });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: DELETE /users/:id", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });

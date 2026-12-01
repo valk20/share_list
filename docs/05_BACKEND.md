@@ -1,5 +1,12 @@
 # Backend Architecture & Implementation Guide
 
+> ⚠️ **Partly outdated (noted 2026-11-30).** This was the original plan. What was actually built:
+> - **No Prisma, no ORM** — raw SQL via `mysql2/promise` (`src/config/db.js`).
+> - **No bcrypt yet** — passwords are stored in plain text (tracked in `00_HANDOFF.md` / `03_ROADMAP.md`).
+> - **No controllers/services layers** — logic lives in `src/routes/*Router.js`; shared checks in `src/utils/access.js`.
+> - Entry point is `src/server.js`; env in `src/config/config.js`; logging in `src/config/logger.js`.
+> - Routes are under `/api/v1` (not `/api`). The source of truth for endpoints is `06_API_ROUTES.md`.
+
 ## 1. Overview & Objectives
 
 This document specifies the technical design, directory structure, REST API endpoints, and startup instructions for the backend service powering the list-sharing social platform.

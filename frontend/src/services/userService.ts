@@ -3,6 +3,7 @@
  */
 
 import { apiRequest } from './apiClient';
+import type { FeedList } from './listService';
 
 export interface UserProfile {
   id: number;
@@ -46,4 +47,32 @@ export async function getMyStats(token: string): Promise<UserStats> {
 /** DELETE /users/me - permanently delete the logged-in user's account. */
 export async function deleteMyAccount(token: string): Promise<{ message: string }> {
   return apiRequest<{ message: string }>('/users/me', { method: 'DELETE', token });
+}
+
+// ---------------------------------------------------------------------------
+// NOT in the backend yet (see the backend to-do artifact). Until they exist the
+// UI shows "not available on the server yet" in the place that needs them.
+// ---------------------------------------------------------------------------
+
+export interface UpdateMePayload {
+  username?: string;
+  email?: string;
+}
+
+/** PUT /users/me - change my username and/or email. Returns the updated user. */
+export async function updateMe(payload: UpdateMePayload, token: string): Promise<UserProfile> {
+  const data = await apiRequest<{ user: UserProfile }>('/users/me', { method: 'PUT', body: payload, token });
+  return data.user;
+}
+
+/** GET /users/:id/lists - a user's PUBLIC lists (same fields as the feed). */
+export async function getUserLists(id: string | number): Promise<FeedList[]> {
+  const data = await apiRequest<{ lists: FeedList[] }>(`/users/${id}/lists`);
+  return data.lists;
+}
+
+/** GET /users/me/likes - lists I liked (same fields as the feed). */
+export async function getMyLikedLists(token: string): Promise<FeedList[]> {
+  const data = await apiRequest<{ lists: FeedList[] }>('/users/me/likes', { token });
+  return data.lists;
 }

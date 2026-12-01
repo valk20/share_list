@@ -27,7 +27,7 @@ router.get("/lists/:listId/comments", async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: GET /lists/:listId/comments", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -60,7 +60,7 @@ router.post("/lists/:listId/comments", authMiddleware, async (req, res) => {
 
     res.status(201).json(rows[0]);
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: POST /lists/:listId/comments", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -91,9 +91,10 @@ router.delete("/comments/:id", authMiddleware, async (req, res) => {
     }
 
     await pool.query("DELETE FROM list_comments WHERE id = ?", [id]);
+    req.log.info("Comment deleted", { commentId: Number(id), byListOwner: comment.user_id !== userId });
     res.status(200).json({ message: "Comment deleted successfully" });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: DELETE /comments/:id", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });

@@ -54,7 +54,7 @@ router.get("/lists", async (req, res) => {
       lists: rows,
     });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: GET /lists", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -85,7 +85,7 @@ router.get(
         lists: rows,
       });
     } catch (error) {
-      console.error(error);
+      req.log.error("Route handler failed: GET /lists/my-lists", { error });
       res.status(500).json({ message: "Internal server error" });
     }
   },
@@ -134,7 +134,7 @@ router.get("/lists/:id", async (req, res) => {
       items,
     });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: GET /lists/:id", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -168,6 +168,7 @@ router.post("/lists", authMiddleware, async (req, res) => {
       }
     }
 
+    req.log.info("List created", { listId, itemsCount: items?.length || 0, isPublic });
     res.status(201).json({
       message: "List created successfully",
       list: {
@@ -180,7 +181,7 @@ router.post("/lists", authMiddleware, async (req, res) => {
       },
     });
   } catch (error) {
-    console.log(error);
+    req.log.error("Route handler failed: POST /lists", { error });
     res.status(500).json({ message: "Internal Server Error" });
   }
 });
@@ -224,9 +225,10 @@ router.put("/lists/:id", authMiddleware, async (req, res) => {
     }
 
     await pool.query(`UPDATE lists SET ${fields.join(", ")} WHERE id = ?`, [...values, id]);
+    req.log.info("List updated", { listId: Number(id), fields: fields.map((f) => f.split(" ")[0]) });
     res.status(200).json({ message: "List updated successfully" });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: PUT /lists/:id", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -245,9 +247,10 @@ router.delete("/lists/:id", authMiddleware, async (req, res) => {
     }
 
     await pool.query("DELETE FROM lists WHERE id = ?", [id]);
+    req.log.info("List deleted", { listId: Number(id) });
     res.status(200).json({ message: "List deleted successfully" });
   } catch (error) {
-    console.error(error);
+    req.log.error("Route handler failed: DELETE /lists/:id", { error });
     res.status(500).json({ message: "Internal server error" });
   }
 });
@@ -288,10 +291,11 @@ router.post("/lists/:id/fork", authMiddleware, async (req, res) => {
     );
 
     await connection.commit();
+    req.log.info("List forked", { sourceListId: Number(id), newListId });
     res.status(201).json({ message: "List forked successfully", newListId });
   } catch (error) {
-    await connection.rollback();
-    console.error(error);
+    await connection.rollback().catch(() => {});
+    req.log.error("Route handler failed: POST /lists/:id/fork", { error });
     res.status(500).json({ message: "Internal server error" });
   } finally {
     connection.release();

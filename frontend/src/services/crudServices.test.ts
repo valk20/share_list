@@ -80,6 +80,30 @@ describe('item actions', () => {
 describe('likes and comments', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  // The backend hides likes/comments of a PRIVATE list unless the owner's token is sent
+  it('getListLikes sends the token when logged in, so the owner sees likes on a private list', async () => {
+    const f = mockFetch(200, []);
+    await getListLikes(3, 'tok');
+    expect(firstCall(f)).toMatchObject({ url: '/api/v1/lists/3/likes', method: 'GET', auth: 'Bearer tok' });
+  });
+
+  it('getComments sends the token when logged in, so the owner sees comments on a private list', async () => {
+    const f = mockFetch(200, []);
+    await getComments(3, 'tok');
+    expect(firstCall(f)).toMatchObject({ url: '/api/v1/lists/3/comments', method: 'GET', auth: 'Bearer tok' });
+  });
+
+  it('guests load likes and comments without an Authorization header', async () => {
+    let f = mockFetch(200, []);
+    await getListLikes(3, null);
+    expect(firstCall(f).auth).toBeUndefined();
+
+    vi.unstubAllGlobals();
+    f = mockFetch(200, []);
+    await getComments(3);
+    expect(firstCall(f).auth).toBeUndefined();
+  });
+
   it('accepts both a bare array and a wrapped object', async () => {
     mockFetch(200, [{ id: 2, username: 'alice', created_at: 'x' }]);
     expect(await getListLikes(1)).toHaveLength(1);

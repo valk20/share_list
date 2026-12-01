@@ -1,71 +1,90 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  Compass,
-  Search,
-  GitFork,
-  Heart,
-  CheckSquare,
-  PlusCircle,
-  Tag,
-  MessageCircle,
-} from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Compass, Search, GitFork, Heart, CheckSquare, PlusCircle, MessageCircle, X } from 'lucide-react';
 import { createLogger } from '../utils/logger';
 import { useLanguage } from '../context/LanguageContext';
-import { getPublicLists, type FeedList } from '../services/listService';
+import { getPublicLists, type FeedList, type FeedFilters } from '../services/listService';
 import { LIST_CATEGORIES, categoryLabel } from '../constants/categories';
+import { hasMorePages, appendUnique } from '../utils/pagination';
+import { plural, errorText } from '../i18n/format';
+import { SkeletonCard } from '../components/common/Skeleton';
 
 const feedLogger = createLogger('FeedView');
 
+/** How many lists to ask for per page (backend: GET /lists?page=N&limit=M) */
+const FEED_PAGE_SIZE = 12;
+
+type Sort = NonNullable<FeedFilters['sort']>;
+
+/** The filters the backend understands, from what is in the address bar */
+const feedFilters = (category: string, search: string, sort: Sort): FeedFilters => ({
+  category: category || undefined,
+  search: search || undefined,
+  // "newest" is the backend default, so only send sort when it is something else
+  sort: sort === 'newest' ? undefined : sort,
+});
+
 export const FeedPage: React.FC = () => {
-  const { t, direction } = useLanguage();
-  const isRtl = direction === 'rtl';
+  const { t, language } = useLanguage();
 
-  // UI state (what the user picked)
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+  // The filters live in the address bar (?category=books&q=trip&sort=popular):
+  // the Back button works, and a filtered feed can be shared as a link.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const category = searchParams.get('category') ?? '';
+  const query = searchParams.get('q') ?? '';
+  const sort: Sort = searchParams.get('sort') === 'popular' ? 'popular' : 'newest';
 
-  // Server state (what came back from the API)
+  // What is typed in the box; copied to the address bar 300ms after typing stops
+  const [searchInput, setSearchInput] = useState(query);
+
   const [lists, setLists] = useState<FeedList[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const categories = useMemo(
-    () => [
-      { key: 'All', label: t.catAll },
-      ...LIST_CATEGORIES.map((c) => ({ key: c, label: categoryLabel(c) })),
-    ],
-    [t]
-  );
+  // Paging
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // Which filters the lists on screen belong to. A "Load more" answer that arrives
+  // after the filters changed belongs to the old filters and is thrown away.
+  const filterKeyRef = useRef('');
 
-  // "Debounce" the search box: only search 300ms after the user stops typing,
-  // instead of sending a request on every keystroke.
+  /** Change one filter in the address bar, keeping the others */
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setSearchParams(next, { replace: key === 'q' }); // typing should not fill the Back history
+  };
+
+  // Debounce: update ?q= only after the user stops typing
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+    const timer = setTimeout(() => {
+      if (searchInput.trim() !== query) setParam('q', searchInput.trim());
+    }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
 
-  // Fetch the feed from the backend whenever the filters change.
+  // Load page 1 whenever the filters change
   useEffect(() => {
-    // "ignore" protects against an old, slow response overwriting a newer one
     let ignore = false;
     setIsLoading(true);
     setError(null);
+    filterKeyRef.current = `${category}|${query}|${sort}`;
 
-    getPublicLists({
-      category: selectedCategory === 'All' ? undefined : selectedCategory,
-      search: debouncedSearch || undefined,
-    })
+    getPublicLists({ ...feedFilters(category, query, sort), page: 1, limit: FEED_PAGE_SIZE })
       .then((data) => {
         if (ignore) return;
         setLists(data);
-        feedLogger.debug('Feed loaded', { count: data.length, category: selectedCategory, search: debouncedSearch });
+        setPage(1);
+        setHasMore(hasMorePages(data.length, FEED_PAGE_SIZE));
+        feedLogger.debug('Feed loaded', { count: data.length, category, query, sort });
       })
       .catch((err: unknown) => {
         if (ignore) return;
         feedLogger.error('Failed to load feed', { error: String(err) });
-        setError(err instanceof Error ? err.message : t.loadListsError);
+        setError(errorText(err, t, t.loadListsError));
       })
       .finally(() => {
         if (!ignore) setIsLoading(false);
@@ -74,195 +93,178 @@ export const FeedPage: React.FC = () => {
     return () => {
       ignore = true;
     };
-  }, [selectedCategory, debouncedSearch, t.loadListsError]);
+    // t is left out on purpose: switching language should not reload the feed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category, query, sort]);
 
-  const renderStatusPanel = (message: string, color = 'var(--text-muted)') => (
-    <div
-      className="glass-panel"
-      style={{ gridColumn: '1 / -1', padding: '48px 24px', textAlign: 'center', color }}
-    >
-      <Compass size={36} color="var(--text-dim)" style={{ margin: '0 auto 12px' }} />
-      <p style={{ fontSize: '1rem', fontWeight: 600 }}>{message}</p>
-    </div>
-  );
+  const handleLoadMore = async () => {
+    const requestKey = filterKeyRef.current;
+    const nextPage = page + 1;
+    setIsLoadingMore(true);
+    setError(null);
+    try {
+      const data = await getPublicLists({ ...feedFilters(category, query, sort), page: nextPage, limit: FEED_PAGE_SIZE });
+      if (filterKeyRef.current !== requestKey) return; // filters changed meanwhile
+      setLists((prev) => appendUnique(prev, data));
+      setPage(nextPage);
+      setHasMore(hasMorePages(data.length, FEED_PAGE_SIZE));
+    } catch (err: unknown) {
+      if (filterKeyRef.current !== requestKey) return;
+      feedLogger.error('Failed to load more lists', { page: nextPage, error: String(err) });
+      setError(errorText(err, t, t.loadListsError));
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
+  const hasFilters = Boolean(category || query);
+  const clearFilters = () => {
+    setSearchInput('');
+    setSearchParams(sort === 'popular' ? { sort } : {});
+  };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '36px 24px' }}>
-      {/* Feed Hero */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '28px',
-          flexWrap: 'wrap',
-          gap: '16px',
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '8px',
-                backgroundColor: 'rgba(6, 182, 212, 0.15)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Compass size={22} color="#06b6d4" />
-            </div>
-            <h1 style={{ fontSize: '1.65rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
-              {t.feedTitle}
-            </h1>
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', maxWidth: '640px', lineHeight: 1.6 }}>
-            {t.feedSubtitle}
-          </p>
+    <div className="page">
+      {/* Header */}
+      <header className="page-header">
+        <div style={{ minWidth: 0 }}>
+          <h1 className="page-title">
+            <span className="title-icon" aria-hidden="true">
+              <Compass size={22} />
+            </span>
+            {t.feedTitle}
+          </h1>
+          <p className="page-subtitle">{t.feedSubtitle}</p>
         </div>
 
-        <Link to="/create" className="btn btn-primary" style={{ textDecoration: 'none' }}>
+        <Link to="/create" className="btn btn-primary">
           <PlusCircle size={16} /> {t.createNewList}
         </Link>
-      </div>
+      </header>
 
-      {/* Search and Category Filter Bar */}
-      <div
-        className="glass-panel"
-        style={{
-          padding: '16px 20px',
-          marginBottom: '32px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '16px',
-          flexWrap: 'wrap',
-        }}
-      >
-        {/* Search Input with RTL Aware Icon Placement */}
-        <div style={{ position: 'relative', flex: '1', minWidth: '260px' }}>
-          <Search
-            size={16}
-            style={{
-              position: 'absolute',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-dim)',
-              left: isRtl ? 'auto' : '14px',
-              right: isRtl ? '14px' : 'auto',
-            }}
-          />
+      {/* Search, categories and sort */}
+      <section className="glass-panel filter-bar" aria-label={t.filtersLabel}>
+        <div className="search-box">
+          <Search size={16} className="search-icon" aria-hidden="true" />
           <input
-            type="text"
+            type="search"
             className="form-input"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t.searchPlaceholder}
-            style={{
-              paddingLeft: isRtl ? '14px' : '40px',
-              paddingRight: isRtl ? '40px' : '14px',
-              height: '42px',
-            }}
+            aria-label={t.searchPlaceholder}
+            dir="auto"
           />
-        </div>
-
-        {/* High-Contrast Category Filter Chips */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--text-dim)', fontSize: '0.8rem' }}>
-            <Tag size={14} />
-          </div>
-          {categories.map((cat) => (
-            <button
-              key={cat.key}
-              type="button"
-              onClick={() => setSelectedCategory(cat.key)}
-              className={`filter-chip ${selectedCategory === cat.key ? 'active' : ''}`}
-            >
-              {cat.label}
+          {searchInput && (
+            <button type="button" className="icon-btn search-clear" onClick={() => setSearchInput('')} aria-label={t.clearSearch}>
+              <X size={14} />
             </button>
-          ))}
+          )}
         </div>
-      </div>
 
-      {/* Checklist Cards Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: '24px' }}>
-        {isLoading
-          ? renderStatusPanel(t.loadingLists)
-          : error
-          ? renderStatusPanel(`${t.loadListsError} (${error})`, '#fb7185')
-          : lists.length === 0
-          ? renderStatusPanel(t.noListsFound)
-          : lists.map((item) => (
-              <div
-                key={item.id}
-                className="glass-panel animate-fade-in"
-                style={{
-                  padding: '24px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  height: '100%',
-                }}
+        <div className="filter-row">
+          {/* Chips scroll sideways on a phone instead of wrapping into many rows */}
+          <div className="chip-scroll" role="group" aria-label={t.fieldCategory}>
+            <button type="button" onClick={() => setParam('category', '')} className={`filter-chip ${!category ? 'active' : ''}`} aria-pressed={!category}>
+              {t.catAll}
+            </button>
+            {LIST_CATEGORIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setParam('category', c)}
+                className={`filter-chip ${category === c ? 'active' : ''}`}
+                aria-pressed={category === c}
               >
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-                    <span className="badge badge-info">{categoryLabel(item.category)}</span>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
-                      {t.byAuthor} @{item.owner_username}
-                    </span>
-                  </div>
-
-                  <Link
-                    to={`/lists/${item.id}`}
-                    style={{
-                      textDecoration: 'none',
-                      color: 'var(--text-main)',
-                      fontSize: '1.1rem',
-                      fontWeight: 700,
-                      display: 'block',
-                      marginBottom: '10px',
-                      lineHeight: 1.45,
-                      transition: 'color 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = '#6366f1')}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-main)')}
-                  >
-                    {item.title}
-                  </Link>
-
-                  {item.forked_from_id && (
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <GitFork size={13} /> Forked from list #{item.forked_from_id}
-                    </p>
-                  )}
-                </div>
-
-                <div
-                  style={{
-                    borderTop: '1px solid var(--border-subtle)',
-                    paddingTop: '14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '14px',
-                    fontSize: '0.8rem',
-                    color: 'var(--text-dim)',
-                  }}
-                >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <CheckSquare size={14} color="#10b981" /> {item.items_count} {t.itemsCount}
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <Heart size={14} color="#f43f5e" /> {item.likes_count}
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <MessageCircle size={14} color="#818cf8" /> {item.comments_count}
-                  </span>
-                </div>
-              </div>
+                {categoryLabel(c, language)}
+              </button>
             ))}
+          </div>
+
+          <label className="sort-select">
+            <span>{t.sortBy}</span>
+            <select className="form-input" value={sort} onChange={(e) => setParam('sort', e.target.value === 'popular' ? 'popular' : '')}>
+              <option value="newest">{t.sortNewest}</option>
+              <option value="popular">{t.sortPopular}</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      {error && (
+        <p role="alert" className="alert-error" style={{ marginBottom: '20px' }}>
+          {error}
+        </p>
+      )}
+
+      {/* Cards */}
+      <div className="card-grid" aria-busy={isLoading}>
+        {isLoading && Array.from({ length: 6 }, (_, i) => <SkeletonCard key={i} />)}
+
+        {!isLoading && !error && lists.length === 0 && (
+          <div className="glass-panel empty-state" style={{ gridColumn: '1 / -1' }}>
+            <Compass size={36} color="var(--text-dim)" aria-hidden="true" />
+            <p className="empty-title">{hasFilters ? t.noListsFound : t.feedEmpty}</p>
+            {hasFilters ? (
+              <button type="button" className="btn btn-secondary" onClick={clearFilters}>
+                {t.clearFilters}
+              </button>
+            ) : (
+              <Link to="/create" className="btn btn-primary">
+                <PlusCircle size={16} /> {t.createFirstList}
+              </Link>
+            )}
+          </div>
+        )}
+
+        {!isLoading &&
+          lists.map((item) => (
+            <article key={item.id} className="glass-panel list-card">
+              <div className="list-card-top">
+                <span className="badge badge-info">{categoryLabel(item.category, language)}</span>
+                <Link to={`/users/${item.owner_id}`} className="card-owner">
+                  {/* <bdi> keeps "@name" in its own direction inside Hebrew text */}
+                  <bdi>@{item.owner_username}</bdi>
+                </Link>
+              </div>
+
+              {/* The whole title is the link; a stretched link makes the card clickable */}
+              <h2 className="list-card-title" dir="auto">
+                <Link to={`/lists/${item.id}`} className="stretched-link">
+                  {item.title}
+                </Link>
+              </h2>
+
+              {item.description && <p className="list-card-desc" dir="auto">{item.description}</p>}
+
+              {item.forked_from_id && (
+                <p className="card-fork">
+                  <GitFork size={13} aria-hidden="true" /> {t.forkedFrom}
+                </p>
+              )}
+
+              <div className="list-card-stats">
+                <span>
+                  <CheckSquare size={14} color="var(--check-done)" aria-hidden="true" /> {plural(Number(item.items_count), t.itemOne, t.itemMany)}
+                </span>
+                <span aria-label={plural(Number(item.likes_count), t.likeOne, t.likeMany)}>
+                  <Heart size={14} color="var(--accent-rose)" aria-hidden="true" /> {item.likes_count}
+                </span>
+                <span aria-label={plural(Number(item.comments_count), t.commentOne, t.commentMany)}>
+                  <MessageCircle size={14} color="var(--accent-primary)" aria-hidden="true" /> {item.comments_count}
+                </span>
+              </div>
+            </article>
+          ))}
       </div>
+
+      {!isLoading && lists.length > 0 && (hasMore || isLoadingMore) && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '32px' }}>
+          <button type="button" className="btn btn-secondary" onClick={handleLoadMore} disabled={isLoadingMore}>
+            {isLoadingMore ? t.loadingMore : t.loadMore}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

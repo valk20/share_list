@@ -36,6 +36,8 @@ services:
       DB_USER: ${DB_USER:-listshare_app}
       DB_PASSWORD: ${DB_PASSWORD:-app_password}
       PORT: 3000
+      # error | warn | info | debug  (logs are JSON on stdout: docker compose logs -f api)
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
       - db
   # ─── GRAFANA ──────────────────────────────────────────────────────────────────

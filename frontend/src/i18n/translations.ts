@@ -82,6 +82,8 @@ export interface Translations {
   loadingLists: string;
   loadListsError: string;
   noListsFound: string;
+  loadMore: string;
+  loadingMore: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -143,8 +145,8 @@ export const translations: Record<Language, Translations> = {
     bgDarkModern: 'Dark Modern',
     // Feed Page
     feedTitle: 'Public Checklist Feed',
-    feedSubtitle: 'Browse, rate, and clone battle-tested preparation lists curated by experienced community members.',
-    searchPlaceholder: 'Search checklists by keyword, event, or category...',
+    feedSubtitle: 'Public checklists from the community. Open one to see its items, or copy it to your own lists.',
+    searchPlaceholder: 'Search lists by title...',
     createNewList: 'Create New List',
     byAuthor: 'by',
     itemsCount: 'items',
@@ -166,6 +168,8 @@ export const translations: Record<Language, Translations> = {
     loadingLists: 'Loading lists...',
     loadListsError: 'Could not load lists from the server.',
     noListsFound: 'No lists match your filters yet.',
+    loadMore: 'Load more lists',
+    loadingMore: 'Loading...',
   },
   he: {
     brandName: 'ShareList',
@@ -225,8 +229,8 @@ export const translations: Record<Language, Translations> = {
     bgDarkModern: 'מודרני כהה',
     // Feed Page (Hebrew)
     feedTitle: 'פיד רשימות קהילתי',
-    feedSubtitle: 'עיין, דרג ושכפל רשימות הכנה בדוקות שנבנו ע״י חברי קהילה מנוסים.',
-    searchPlaceholder: 'חיפוש רשימות לפי מילות מפתח, אירוע או קטגוריה...',
+    feedSubtitle: 'רשימות ציבוריות מהקהילה. פתחו רשימה כדי לראות את הפריטים, או העתיקו אותה לרשימות שלכם.',
+    searchPlaceholder: 'חיפוש רשימות לפי שם...',
     createNewList: 'יצירת רשימה חדשה',
     byAuthor: 'מאת',
     itemsCount: 'פריטים',
@@ -248,5 +252,7 @@ export const translations: Record<Language, Translations> = {
     loadingLists: 'טוען רשימות...',
     loadListsError: 'לא ניתן לטעון רשימות מהשרת.',
     noListsFound: 'אין עדיין רשימות שתואמות לסינון.',
+    loadMore: 'טען עוד רשימות',
+    loadingMore: 'טוען...',
   },
 };

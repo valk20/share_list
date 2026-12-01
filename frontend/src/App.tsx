@@ -4,6 +4,7 @@ import { createLogger } from './utils/logger';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import { Navbar } from './components/common/Navbar';
 import { BackgroundAccents } from './components/common/BackgroundAccents';
 import { AuthPage } from './pages/AuthPage';
@@ -12,6 +13,7 @@ import { ListDetailPage } from './pages/ListDetailPage';
 import { CreateListPage } from './pages/CreateListPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { UserPage } from './pages/UserPage';
 
 const appLogger = createLogger('AppRouter');
 
@@ -30,6 +32,7 @@ export const App: React.FC = () => {
     <ThemeProvider>
       <LanguageProvider>
         <AuthProvider>
+          <ToastProvider>
           <BrowserRouter>
             {/* Themed SVG / Pattern Accents Layer */}
             <BackgroundAccents />
@@ -51,6 +54,7 @@ export const App: React.FC = () => {
                   <Route path="/lists/:id" element={<ListDetailPage />} />
                   <Route path="/create" element={<CreateListPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/users/:id" element={<UserPage />} />
 
                   {/* 404 Fallback */}
                   <Route path="*" element={<NotFoundPage />} />
@@ -58,6 +62,7 @@ export const App: React.FC = () => {
               </main>
             </div>
           </BrowserRouter>
+          </ToastProvider>
         </AuthProvider>
       </LanguageProvider>
     </ThemeProvider>

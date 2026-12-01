@@ -21,6 +21,8 @@ interface AuthContextType {
   login: (credentials: LoginCredentials) => Promise<AuthSession>;
   register: (payload: RegisterPayload) => Promise<AuthSession>;
   logout: () => void;
+  /** Replace the logged-in user's details (after editing the profile) */
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -121,6 +123,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     clearStoredSession();
   };
 
+  const updateUser = (user: User) => {
+    if (!session) return;
+    const next = { ...session, user };
+    setSession(next);
+    // Keep it in the same storage it was in ("Remember me" -> localStorage)
+    storeSession(next, localStorage.getItem(STORAGE_KEY) !== null);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -132,6 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         register,
         logout,
+        updateUser,
       }}
     >
       {children}

@@ -37,9 +37,12 @@ function unwrapArray<T>(data: unknown, key: string): T[] {
 
 // ---- Likes ----------------------------------------------------------------
 
-/** GET /lists/:listId/likes - users who liked the list. */
-export async function getListLikes(listId: number | string): Promise<ListLike[]> {
-  const data = await apiRequest<unknown>(`/lists/${listId}/likes`);
+/**
+ * GET /lists/:listId/likes - users who liked the list.
+ * The token is optional: the backend only shows likes of a PRIVATE list to its owner.
+ */
+export async function getListLikes(listId: number | string, token?: string | null): Promise<ListLike[]> {
+  const data = await apiRequest<unknown>(`/lists/${listId}/likes`, { token });
   return unwrapArray<ListLike>(data, 'likes');
 }
 
@@ -50,9 +53,12 @@ export async function toggleLike(listId: number | string, token: string): Promis
 
 // ---- Comments -------------------------------------------------------------
 
-/** GET /lists/:listId/comments */
-export async function getComments(listId: number | string): Promise<ListComment[]> {
-  const data = await apiRequest<unknown>(`/lists/${listId}/comments`);
+/**
+ * GET /lists/:listId/comments
+ * The token is optional: the backend only shows comments of a PRIVATE list to its owner.
+ */
+export async function getComments(listId: number | string, token?: string | null): Promise<ListComment[]> {
+  const data = await apiRequest<unknown>(`/lists/${listId}/comments`, { token });
   return unwrapArray<ListComment>(data, 'comments');
 }
 

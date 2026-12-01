@@ -1,30 +1,54 @@
 # Project Roadmap & Implementation Syllabus
 
+> Tick `[x]` when done. Add new items where they belong. Current focus and "where we stopped" live in `00_HANDOFF.md`.
+
 ## Phase 1: Local Infrastructure & Database
 
-- [ ] Set up project structure and `.gitignore`
-- [ ] Configure `.env.example` and `docker-compose.yml` (MySQL / PostgreSQL service with named volume)
-- [ ] Initialize database schema via SQL scripts or ORM migrations
-- [ ] Verify local database connectivity via VS Code extensions / CLI
+- [x] Set up project structure and `.gitignore`
+- [x] Configure `.env.example` and `docker-compose.yml` (MySQL 8.4 + named volume, API, frontend, Grafana)
+- [x] Initialize database schema via SQL scripts (`db/init-sql/`)
+- [x] Verify local database connectivity (`GET /api/v1/health` pings MySQL)
 
 ## Phase 2: Backend Development (API & Auth)
 
-- [ ] Initialize server skeleton and route handling
-- [ ] Implement user authentication (JWT, password hashing)
-- [ ] Build CRUD REST endpoints for lists and checklist items
-- [ ] Add privacy middleware (protect private lists; restrict edit/delete to owners)
+- [x] Initialize server skeleton and route handling (Express 5, `/api/v1`)
+- [x] Implement JWT authentication
+- [ ] **Password hashing (bcrypt)** — passwords are currently stored in plain text
+- [x] Build CRUD REST endpoints for lists and checklist items
+- [x] Add privacy middleware (private lists hidden; edit/delete owner-only via `utils/access.js`)
+- [x] Structured logging (winston, request id) and central error handler
 
 ## Phase 3: Frontend Development & UI
 
-- [ ] Initialize client application framework
-- [ ] Build public discovery feed with category filters and search
-- [ ] Create interactive list view (item toggles, completion state)
-- [ ] Build list creation and editor interface
-- [ ] Design user profile and personal dashboard
+- [x] Initialize client application framework (React 19 + Vite + TS)
+- [x] Build public discovery feed with category filters, search and "Load more"
+- [x] Create interactive list view (item toggles, completion state)
+- [x] Build list creation and editor interface
+- [x] Design user profile and personal dashboard
+- [x] Public user page (`/users/:id`)
+- [x] i18n (English / Hebrew with RTL), theme, toasts, skeleton loaders
 
 ## Phase 4: Social Interactions & Growth
 
-- [ ] Implement liking and commenting mechanisms
-- [ ] Implement "Clone/Fork List" functionality
-- [ ] Seed database with initial high-quality checklists (Cold Start solution)
+- [x] Implement liking and commenting mechanisms
+- [x] Implement "Clone/Fork List" functionality
+- [ ] Seed database with initial high-quality checklists (cold start) — only dev test data exists today
 - [ ] Prepare deployment scripts for cloud staging
+
+## Phase 5: Backend Gaps (frontend already calls these)
+
+- [ ] `PUT /users/me` — edit username / email
+- [ ] `GET /users/:id/lists` — a user's public lists
+- [ ] `GET /users/me/likes` — lists I liked
+- [ ] `?sort=popular|newest` on `GET /lists`
+- [ ] `lists.description` column + API support
+- [ ] `completed_count` in `GET /lists/my-lists`
+
+## Phase 6: Quality & Hardening
+
+- [ ] Backend test suite (e.g. vitest + supertest): auth, ownership 403s, fork, cascades
+- [ ] Stop returning email from public `GET /users/:id`
+- [ ] Un-ignore `.env.example` so clones get the template
+- [ ] Input validation on request bodies (lengths, types)
+- [x] Frontend unit tests (vitest) for services, pagination, i18n format
+- [x] Grafana dashboards (overview, aggregations, architecture map)

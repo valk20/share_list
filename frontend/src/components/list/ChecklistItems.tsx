@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Circle, Pencil, Trash2, Check, X, PlusCircle } from 'lucide-react';
+import { CheckCircle2, Circle, Pencil, Trash2, Check, X, PlusCircle, EyeOff, Eye } from 'lucide-react';
 import { createLogger } from '../../utils/logger';
 import { addItem, setItemCompleted, updateItemTitle, deleteItem } from '../../services/itemService';
-import { describeError } from '../../services/apiClient';
+import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
+import { fmt, errorText } from '../../i18n/format';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 
 const itemsLogger = createLogger('ChecklistItems');
+
+/** Above this many items the bar is drawn smooth instead of one segment per item */
+const MAX_SEGMENTS = 40;
 
 export interface ChecklistTask {
   id: number;
@@ -22,7 +27,45 @@ interface ChecklistItemsProps {
   onError: (message: string | null) => void;
 }
 
+/**
+ * The progress bar is drawn as one segment per item: you can see at a glance
+ * how long the list is and which part is done, not only a percentage.
+ */
+const SegmentedProgress: React.FC<{ tasks: ChecklistTask[] }> = ({ tasks }) => {
+  const { t } = useLanguage();
+  const done = tasks.filter((task) => task.isCompleted).length;
+  const percent = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+
+  return (
+    <div className="inset-panel progress-panel">
+      <div className="progress-head">
+        <span>{fmt(t.progressOf, { done, total: tasks.length })}</span>
+        <span className="progress-text">{percent}%</span>
+      </div>
+      <div
+        className="segments"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        aria-label={t.progressLabel}
+      >
+        {tasks.length === 0 || tasks.length > MAX_SEGMENTS ? (
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${percent}%` }} />
+          </div>
+        ) : (
+          tasks.map((task) => <span key={task.id} className={`segment ${task.isCompleted ? 'done' : ''}`} />)
+        )}
+      </div>
+    </div>
+  );
+};
+
 export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, setTasks, canEdit, token, onError }) => {
+  const { t } = useLanguage();
+  const { showToast } = useToast();
+
   const [newTitle, setNewTitle] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -30,9 +73,10 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
   const [busyId, setBusyId] = useState<number | null>(null);
   const [toDelete, setToDelete] = useState<ChecklistTask | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [hideCompleted, setHideCompleted] = useState(false);
 
-  const completedCount = tasks.filter((t) => t.isCompleted).length;
-  const progressPercent = tasks.length ? Math.round((completedCount / tasks.length) * 100) : 0;
+  const doneCount = tasks.filter((task) => task.isCompleted).length;
+  const visibleTasks = hideCompleted ? tasks.filter((task) => !task.isCompleted) : tasks;
 
   /**
    * "Optimistic update": change the screen immediately so it feels instant,
@@ -42,14 +86,14 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
     if (!canEdit || !token || busyId === task.id) return;
     const next = !task.isCompleted;
     onError(null);
-    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, isCompleted: next } : t)));
+    setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, isCompleted: next } : x)));
     setBusyId(task.id);
     try {
       await setItemCompleted(task.id, next, token);
       itemsLogger.info('Item completion saved', { listId, itemId: task.id, completed: next });
     } catch (err) {
-      setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, isCompleted: task.isCompleted } : t)));
-      onError(describeError(err, 'Could not update the item.'));
+      setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, isCompleted: task.isCompleted } : x)));
+      onError(errorText(err, t, t.errItemUpdate));
     } finally {
       setBusyId(null);
     }
@@ -66,7 +110,7 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
       setTasks((prev) => [...prev, { id: created.id, title: created.title, isCompleted: Boolean(created.is_completed) }]);
       setNewTitle('');
     } catch (err) {
-      onError(describeError(err, 'Could not add the item.'));
+      onError(errorText(err, t, t.errItemAdd));
     } finally {
       setIsAdding(false);
     }
@@ -87,10 +131,10 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
     setBusyId(task.id);
     try {
       await updateItemTitle(task.id, title, token);
-      setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, title } : t)));
+      setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, title } : x)));
       setEditingId(null);
     } catch (err) {
-      onError(describeError(err, 'Could not rename the item.'));
+      onError(errorText(err, t, t.errItemRename));
     } finally {
       setBusyId(null);
     }
@@ -102,10 +146,11 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
     setBusyId(toDelete.id);
     try {
       await deleteItem(toDelete.id, token);
-      setTasks((prev) => prev.filter((t) => t.id !== toDelete.id));
+      setTasks((prev) => prev.filter((x) => x.id !== toDelete.id));
       setToDelete(null);
+      showToast(t.toastItemDeleted);
     } catch (err) {
-      setDeleteError(describeError(err, 'Could not delete the item.'));
+      setDeleteError(errorText(err, t, t.errItemDelete));
     } finally {
       setBusyId(null);
     }
@@ -113,52 +158,58 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
 
   return (
     <>
-      {/* Progress bar */}
-      <div className="inset-panel" style={{ marginBottom: '24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.825rem', marginBottom: '8px' }}>
-          <span style={{ color: 'var(--text-muted)' }}>
-            Progress: {completedCount} of {tasks.length} tasks
-          </span>
-          <span className="progress-text">{progressPercent}%</span>
+      <SegmentedProgress tasks={tasks} />
+
+      {/* Toolbar: only useful once something is done */}
+      {doneCount > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setHideCompleted((v) => !v)}
+            aria-pressed={hideCompleted}
+          >
+            {hideCompleted ? <Eye size={14} /> : <EyeOff size={14} />}
+            {hideCompleted ? fmt(t.showCompleted, { n: doneCount }) : t.hideCompleted}
+          </button>
         </div>
-        <div
-          className="progress-track"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progressPercent}
-        >
-          <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
-        </div>
-        {!canEdit && tasks.length > 0 && (
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '8px' }}>
-            Only the owner can check items. Fork this list to track your own progress.
-          </p>
-        )}
-      </div>
+      )}
 
       {/* Item rows */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {tasks.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>This list has no items yet.</p>}
+      <ul className="item-list">
+        {tasks.length === 0 && (
+          <li className="empty-hint">{canEdit ? t.noItemsOwner : t.noItems}</li>
+        )}
+        {tasks.length > 0 && visibleTasks.length === 0 && <li className="empty-hint">{t.allDone}</li>}
 
-        {tasks.map((task) => {
+        {visibleTasks.map((task) => {
           const isEditing = editingId === task.id;
           const isBusy = busyId === task.id;
           return (
-            <div
+            <li
               key={task.id}
               className={`checklist-row ${task.isCompleted ? 'done' : ''} ${canEdit && !isEditing ? 'clickable' : ''}`}
-              onClick={() => !isEditing && toggleTask(task)}
               style={{ opacity: isBusy ? 0.7 : 1 }}
             >
-              {task.isCompleted ? <CheckCircle2 size={18} className="check-icon" /> : <Circle size={18} className="check-icon" />}
+              {/* A real checkbox button: works with the keyboard and screen readers */}
+              <button
+                type="button"
+                className="check-btn"
+                role="checkbox"
+                aria-checked={task.isCompleted}
+                aria-label={task.title}
+                disabled={!canEdit || isEditing}
+                onClick={() => toggleTask(task)}
+              >
+                {task.isCompleted ? <CheckCircle2 size={20} className="check-icon" /> : <Circle size={20} className="check-icon" />}
+              </button>
 
               {isEditing ? (
                 <input
                   className="form-input"
                   value={editingText}
                   autoFocus
-                  onClick={(e) => e.stopPropagation()}
+                  aria-label={t.renameItem}
                   onChange={(e) => setEditingText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') saveEdit(task);
@@ -167,24 +218,26 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
                   style={{ padding: '6px 10px' }}
                 />
               ) : (
-                <span className="row-title">{task.title}</span>
+                // Clicking the text also ticks the item (bigger target), like before
+                <span className="row-title" onClick={() => toggleTask(task)}>
+                  {task.title}
+                </span>
               )}
 
               {canEdit && (
-                // stopPropagation: clicking a button must not also toggle the row
-                <div style={{ display: 'flex', gap: '4px' }} onClick={(e) => e.stopPropagation()}>
+                <div className="row-actions">
                   {isEditing ? (
                     <>
-                      <button type="button" className="icon-btn" onClick={() => saveEdit(task)} disabled={isBusy} aria-label="Save">
+                      <button type="button" className="icon-btn" onClick={() => saveEdit(task)} disabled={isBusy} aria-label={t.save}>
                         <Check size={15} />
                       </button>
-                      <button type="button" className="icon-btn" onClick={() => setEditingId(null)} disabled={isBusy} aria-label="Cancel">
+                      <button type="button" className="icon-btn" onClick={() => setEditingId(null)} disabled={isBusy} aria-label={t.cancel}>
                         <X size={15} />
                       </button>
                     </>
                   ) : (
                     <>
-                      <button type="button" className="icon-btn" onClick={() => startEdit(task)} disabled={isBusy} aria-label="Rename item">
+                      <button type="button" className="icon-btn" onClick={() => startEdit(task)} disabled={isBusy} aria-label={t.renameItem}>
                         <Pencil size={14} />
                       </button>
                       <button
@@ -195,7 +248,7 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
                           setToDelete(task);
                         }}
                         disabled={isBusy}
-                        aria-label="Delete item"
+                        aria-label={t.deleteItem}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -203,10 +256,10 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
                   )}
                 </div>
               )}
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {/* Add item */}
       {canEdit && (
@@ -215,25 +268,27 @@ export const ChecklistItems: React.FC<ChecklistItemsProps> = ({ listId, tasks, s
             className="form-input"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="Add a new item..."
+            placeholder={t.addItemPlaceholder}
+            aria-label={t.addItemPlaceholder}
+            maxLength={255}
             disabled={isAdding}
           />
           <button type="submit" className="btn btn-secondary" disabled={isAdding || !newTitle.trim()}>
-            <PlusCircle size={15} /> {isAdding ? 'Adding...' : 'Add'}
+            <PlusCircle size={15} /> {isAdding ? t.adding : t.add}
           </button>
         </form>
       )}
 
       <ConfirmDialog
         open={toDelete !== null}
-        title="Delete item?"
-        confirmLabel="Delete item"
+        title={t.deleteItemTitle}
+        confirmLabel={t.deleteItem}
         isWorking={toDelete !== null && busyId === toDelete.id}
         error={deleteError}
         onConfirm={confirmDelete}
         onCancel={() => setToDelete(null)}
       >
-        "{toDelete?.title}" will be removed from this list.
+        {fmt(t.deleteItemBody, { title: toDelete?.title ?? '' })}
       </ConfirmDialog>
     </>
   );

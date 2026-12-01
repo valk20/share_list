@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 import { getMyStats, deleteMyAccount, type UserStats } from '../../services/userService';
-import { describeError } from '../../services/apiClient';
 import type { MyList } from '../../services/listService';
 import { createLogger } from '../../utils/logger';
+import { fmt, errorText } from '../../i18n/format';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 
 const accountLogger = createLogger('DeleteAccount');
@@ -25,6 +27,8 @@ interface DeleteAccountDialogProps {
  */
 export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ open, onClose, myLists }) => {
   const { token, user, logout } = useAuth();
+  const { t } = useLanguage();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -44,7 +48,7 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ open, 
       })
       .catch((err) => {
         if (ignore) return;
-        // Stats endpoint missing: count what we already know from GET /lists/mylists
+        // Stats unavailable: count what we already know from GET /lists/mylists
         accountLogger.warn('Stats endpoint unavailable, using local counts', { error: String(err) });
         setSummary({
           lists_count: myLists.length,
@@ -67,9 +71,10 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ open, 
       await deleteMyAccount(token);
       accountLogger.info('Account deleted', { userId: user?.id });
       logout(); // forget the token: it belongs to a user that no longer exists
+      showToast(t.toastAccountDeleted);
       navigate('/login', { replace: true });
     } catch (err) {
-      setError(describeError(err, 'Could not delete your account.'));
+      setError(errorText(err, t, t.errAccountDelete));
       setIsDeleting(false);
     }
   };
@@ -79,45 +84,40 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ open, 
   return (
     <ConfirmDialog
       open={open}
-      title="Delete your account?"
-      confirmLabel="Delete my account"
+      title={t.deleteAccountTitle}
+      confirmLabel={t.deleteMyAccount}
       requireText="confirm"
       isWorking={isDeleting}
       error={error}
       onConfirm={handleDelete}
       onCancel={onClose}
     >
-      <p>
-        This will permanently delete the account <strong style={{ color: 'var(--text-main)' }}>@{user?.username}</strong> and
-        everything that belongs to it:
-      </p>
+      <p>{fmt(t.deleteAccountBody, { username: user?.username ?? '' })}</p>
 
       {summary ? (
         <ul className="stat-list">
           <li>
-            <strong>{show(summary.lists_count)}</strong> lists
+            <strong>{show(summary.lists_count)}</strong> {t.statLists}
           </li>
           <li>
-            <strong>{show(summary.items_count)}</strong> checklist items
+            <strong>{show(summary.items_count)}</strong> {t.statItems}
           </li>
           <li>
-            <strong>{show(summary.comments_count)}</strong> comments
+            <strong>{show(summary.comments_count)}</strong> {t.statComments}
           </li>
           <li>
-            <strong>{show(summary.likes_count)}</strong> likes
+            <strong>{show(summary.likes_count)}</strong> {t.statLikes}
           </li>
         </ul>
       ) : (
-        <p style={{ margin: '14px 0' }}>Counting your data...</p>
+        <p style={{ margin: '14px 0' }}>{t.countingData}</p>
       )}
 
       {summary && (summary.comments_count === null || summary.likes_count === null) && (
-        <p style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginBottom: '8px' }}>
-          – = the server could not count these yet, but they will be deleted too.
-        </p>
+        <p style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginBottom: '8px' }}>{t.countsUnavailable}</p>
       )}
 
-      <p style={{ color: 'var(--danger-text)', fontWeight: 600 }}>This cannot be undone.</p>
+      <p style={{ color: 'var(--danger-text)', fontWeight: 600 }}>{t.cannotUndo}</p>
     </ConfirmDialog>
   );
 };
