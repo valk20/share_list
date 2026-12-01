@@ -27,6 +27,8 @@
 - [x] Design user profile and personal dashboard
 - [x] Public user page (`/users/:id`)
 - [x] i18n (English / Hebrew with RTL), theme, toasts, skeleton loaders
+- [x] Style-picker restyle, part 1: sidebar nav, feed as table rows, filled-pill search + Ctrl K, soft-tint secondary buttons, segmented category filter
+- [ ] Style-picker restyle, part 2: pick a "look" (palette + font + corner radius) and drop the gradients/glow/glass that remain on other pages
 
 ## Phase 4: Social Interactions & Growth
 

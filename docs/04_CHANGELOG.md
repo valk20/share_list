@@ -2,6 +2,21 @@
 
 > Newest first. Record **what changed and why** (decisions, trade-offs) — not a file-by-file diff; git has that.
 
+## [2026-12-01] - Frontend restyle from the "ShareList style picker"
+
+### Changed
+
+- **Navbar → sidebar** (`components/common/Navbar.tsx`, `.app-shell` in `App.tsx`): left rail (right in Hebrew, via logical CSS) with pages, a category shortcut list (`/feed?category=…`) and account controls in the footer. Under 860px it collapses into a top bar and hides the categories.
+- **Feed cards → table rows** (`FeedPage.tsx`): columns list / category / items / likes / comments; the title link still stretches over the whole row. Under 720px category and comments columns hide. New `SkeletonTableRows`.
+- **Search → filled pill with Ctrl K hint**; Ctrl+K / Cmd+K focuses the box from anywhere on the feed.
+- **Buttons → soft tint**: `.btn-secondary` is now an accent tint with no border (new `--soft-*` tokens), app-wide.
+- **Category filter → segmented control** (`.seg-control`), replacing the gradient chips on the feed.
+- `CATEGORY_COLORS` moved to `constants/categories.ts` so sidebar dots and feed rows match.
+
+### Decided
+
+- The user picked components but no "look" in the picker, so the current indigo palette and fonts stay; the new components use plain tokens (no glow/gradient) so a future palette swap is just token changes.
+
 ## [2026-11-30] - Agent handoff system & docs refresh
 
 ### Added

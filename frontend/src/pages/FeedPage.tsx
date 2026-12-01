@@ -4,10 +4,10 @@ import { Compass, Search, GitFork, Heart, CheckSquare, PlusCircle, MessageCircle
 import { createLogger } from '../utils/logger';
 import { useLanguage } from '../context/LanguageContext';
 import { getPublicLists, type FeedList, type FeedFilters } from '../services/listService';
-import { LIST_CATEGORIES, categoryLabel } from '../constants/categories';
+import { LIST_CATEGORIES, CATEGORY_COLORS, categoryLabel } from '../constants/categories';
 import { hasMorePages, appendUnique } from '../utils/pagination';
 import { plural, errorText } from '../i18n/format';
-import { SkeletonCard } from '../components/common/Skeleton';
+import { SkeletonTableRows } from '../components/common/Skeleton';
 
 const feedLogger = createLogger('FeedView');
 
@@ -36,6 +36,20 @@ export const FeedPage: React.FC = () => {
 
   // What is typed in the box; copied to the address bar 300ms after typing stops
   const [searchInput, setSearchInput] = useState(query);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Ctrl+K (Cmd+K on a Mac) jumps to the search box
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const [lists, setLists] = useState<FeedList[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -143,29 +157,33 @@ export const FeedPage: React.FC = () => {
       </header>
 
       {/* Search, categories and sort */}
-      <section className="glass-panel filter-bar" aria-label={t.filtersLabel}>
-        <div className="search-box">
+      <section className="filter-bar" aria-label={t.filtersLabel}>
+        <div className="search-pill">
           <Search size={16} className="search-icon" aria-hidden="true" />
           <input
+            ref={searchRef}
             type="search"
-            className="form-input"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder={t.searchPlaceholder}
             aria-label={t.searchPlaceholder}
+            aria-keyshortcuts="Control+K Meta+K"
+            title={t.searchShortcutHint}
             dir="auto"
           />
-          {searchInput && (
+          {searchInput ? (
             <button type="button" className="icon-btn search-clear" onClick={() => setSearchInput('')} aria-label={t.clearSearch}>
               <X size={14} />
             </button>
+          ) : (
+            <kbd className="kbd" aria-hidden="true">Ctrl K</kbd>
           )}
         </div>
 
         <div className="filter-row">
-          {/* Chips scroll sideways on a phone instead of wrapping into many rows */}
-          <div className="chip-scroll" role="group" aria-label={t.fieldCategory}>
-            <button type="button" onClick={() => setParam('category', '')} className={`filter-chip ${!category ? 'active' : ''}`} aria-pressed={!category}>
+          {/* Segmented control; scrolls sideways on a phone instead of wrapping */}
+          <div className="seg-control" role="group" aria-label={t.fieldCategory}>
+            <button type="button" onClick={() => setParam('category', '')} className={!category ? 'active' : ''} aria-pressed={!category}>
               {t.catAll}
             </button>
             {LIST_CATEGORIES.map((c) => (
@@ -173,7 +191,7 @@ export const FeedPage: React.FC = () => {
                 key={c}
                 type="button"
                 onClick={() => setParam('category', c)}
-                className={`filter-chip ${category === c ? 'active' : ''}`}
+                className={category === c ? 'active' : ''}
                 aria-pressed={category === c}
               >
                 {categoryLabel(c, language)}
@@ -197,12 +215,12 @@ export const FeedPage: React.FC = () => {
         </p>
       )}
 
-      {/* Cards */}
-      <div className="card-grid" aria-busy={isLoading}>
-        {isLoading && Array.from({ length: 6 }, (_, i) => <SkeletonCard key={i} />)}
+      {/* Table rows */}
+      <div aria-busy={isLoading}>
+        {isLoading && <SkeletonTableRows count={6} />}
 
         {!isLoading && !error && lists.length === 0 && (
-          <div className="glass-panel empty-state" style={{ gridColumn: '1 / -1' }}>
+          <div className="glass-panel empty-state">
             <Compass size={36} color="var(--text-dim)" aria-hidden="true" />
             <p className="empty-title">{hasFilters ? t.noListsFound : t.feedEmpty}</p>
             {hasFilters ? (
@@ -217,45 +235,55 @@ export const FeedPage: React.FC = () => {
           </div>
         )}
 
-        {!isLoading &&
-          lists.map((item) => (
-            <article key={item.id} className="glass-panel list-card">
-              <div className="list-card-top">
-                <span className="badge badge-info">{categoryLabel(item.category, language)}</span>
-                <Link to={`/users/${item.owner_id}`} className="card-owner">
-                  {/* <bdi> keeps "@name" in its own direction inside Hebrew text */}
-                  <bdi>@{item.owner_username}</bdi>
-                </Link>
+        {!isLoading && lists.length > 0 && (
+          <div className="list-table" role="table" aria-label={t.feedTitle}>
+            <div className="list-row list-row-head" role="row">
+              <span role="columnheader">{t.colList}</span>
+              <span role="columnheader" className="col-cat">{t.fieldCategory}</span>
+              <span role="columnheader" className="col-num">{t.colItems}</span>
+              <span role="columnheader" className="col-num">{t.colLikes}</span>
+              <span role="columnheader" className="col-num col-comments">{t.colComments}</span>
+            </div>
+
+            {lists.map((item) => (
+              <div key={item.id} className="list-row" role="row">
+                <div role="cell" className="col-main">
+                  {/* The title link covers the whole row, so the row is one big click target */}
+                  <Link to={`/lists/${item.id}`} className="list-row-title stretched-link" dir="auto">
+                    {item.title}
+                  </Link>
+                  <div className="list-row-by">
+                    {t.byAuthor}{' '}
+                    <Link to={`/users/${item.owner_id}`} className="card-owner">
+                      {/* <bdi> keeps "@name" in its own direction inside Hebrew text */}
+                      <bdi>@{item.owner_username}</bdi>
+                    </Link>
+                    {item.forked_from_id && (
+                      <span className="card-fork">
+                        <GitFork size={12} aria-hidden="true" /> {t.forkedFrom}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <span role="cell" className="col-cat">
+                  <span className="cat-label">
+                    <span className="cat-dot" style={{ background: (item.category && CATEGORY_COLORS[item.category]) ||'var(--text-dim)' }} aria-hidden="true" />
+                    {categoryLabel(item.category, language)}
+                  </span>
+                </span>
+                <span role="cell" className="col-num" aria-label={plural(Number(item.items_count), t.itemOne, t.itemMany)}>
+                  <CheckSquare size={14} aria-hidden="true" /> {item.items_count}
+                </span>
+                <span role="cell" className="col-num" aria-label={plural(Number(item.likes_count), t.likeOne, t.likeMany)}>
+                  <Heart size={14} aria-hidden="true" /> {item.likes_count}
+                </span>
+                <span role="cell" className="col-num col-comments" aria-label={plural(Number(item.comments_count), t.commentOne, t.commentMany)}>
+                  <MessageCircle size={14} aria-hidden="true" /> {item.comments_count}
+                </span>
               </div>
-
-              {/* The whole title is the link; a stretched link makes the card clickable */}
-              <h2 className="list-card-title" dir="auto">
-                <Link to={`/lists/${item.id}`} className="stretched-link">
-                  {item.title}
-                </Link>
-              </h2>
-
-              {item.description && <p className="list-card-desc" dir="auto">{item.description}</p>}
-
-              {item.forked_from_id && (
-                <p className="card-fork">
-                  <GitFork size={13} aria-hidden="true" /> {t.forkedFrom}
-                </p>
-              )}
-
-              <div className="list-card-stats">
-                <span>
-                  <CheckSquare size={14} color="var(--check-done)" aria-hidden="true" /> {plural(Number(item.items_count), t.itemOne, t.itemMany)}
-                </span>
-                <span aria-label={plural(Number(item.likes_count), t.likeOne, t.likeMany)}>
-                  <Heart size={14} color="var(--accent-rose)" aria-hidden="true" /> {item.likes_count}
-                </span>
-                <span aria-label={plural(Number(item.comments_count), t.commentOne, t.commentMany)}>
-                  <MessageCircle size={14} color="var(--accent-primary)" aria-hidden="true" /> {item.comments_count}
-                </span>
-              </div>
-            </article>
-          ))}
+            ))}
+          </div>
+        )}
       </div>
 
       {!isLoading && lists.length > 0 && (hasMore || isLoadingMore) && (

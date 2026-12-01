@@ -26,6 +26,24 @@ export const SkeletonCard: React.FC = () => (
   </div>
 );
 
+/** Placeholder for the feed table rows */
+export const SkeletonTableRows: React.FC<{ count?: number }> = ({ count = 6 }) => (
+  <div className="list-table" aria-hidden="true">
+    {Array.from({ length: count }, (_, i) => (
+      <div key={i} className="list-row">
+        <div className="col-main" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <SkeletonLine width={`${50 + ((i * 17) % 35)}%`} height={14} />
+          <SkeletonLine width="90px" height={10} />
+        </div>
+        <span className="col-cat"><SkeletonLine width="70px" /></span>
+        <span className="col-num"><SkeletonLine width="28px" /></span>
+        <span className="col-num"><SkeletonLine width="28px" /></span>
+        <span className="col-num col-comments"><SkeletonLine width="28px" /></span>
+      </div>
+    ))}
+  </div>
+);
+
 /** Placeholder for a list of rows (items, my lists) */
 export const SkeletonRows: React.FC<{ count?: number }> = ({ count = 4 }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} aria-hidden="true">

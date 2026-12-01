@@ -37,12 +37,12 @@ export const App: React.FC = () => {
             {/* Themed SVG / Pattern Accents Layer */}
             <BackgroundAccents />
 
-            <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
-              {/* Global Header Navigation (Clean, no debug/logs UI) */}
+            <div className="app-shell">
+              {/* Sidebar navigation (a top bar on phones) */}
               <Navbar />
 
               {/* Client Application Routing */}
-              <main style={{ flex: 1 }}>
+              <main className="app-main">
                 <Routes>
                   {/* Default redirect to Auth/Login view placeholder */}
                   <Route path="/" element={<Navigate to="/login" replace />} />

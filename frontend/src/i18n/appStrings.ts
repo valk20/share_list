@@ -46,6 +46,15 @@ const en = {
   feedEmpty: 'No public lists yet.',
   createFirstList: 'Create the first list',
   forkedFrom: 'Copy of another list',
+  searchShortcutHint: 'Press Ctrl+K to search',
+  colList: 'List',
+  colItems: 'Items',
+  colLikes: 'Likes',
+  colComments: 'Comments',
+
+  // Sidebar
+  mainNav: 'Main navigation',
+  sidebarCategories: 'Categories',
 
   // List page
   listNotFound: 'This list does not exist or is private.',
@@ -235,6 +244,14 @@ const he: AppStrings = {
   feedEmpty: 'עדיין אין רשימות ציבוריות.',
   createFirstList: 'יצירת הרשימה הראשונה',
   forkedFrom: 'עותק של רשימה אחרת',
+  searchShortcutHint: 'לחיפוש הקישו Ctrl+K',
+  colList: 'רשימה',
+  colItems: 'פריטים',
+  colLikes: 'לייקים',
+  colComments: 'תגובות',
+
+  mainNav: 'ניווט ראשי',
+  sidebarCategories: 'קטגוריות',
 
   listNotFound: 'הרשימה לא קיימת או שהיא פרטית.',
   like: 'לייק',

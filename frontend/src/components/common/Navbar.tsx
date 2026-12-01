@@ -1,31 +1,27 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { NavLink, Link, useNavigate } from 'react-router-dom';
-import {
-  ShieldCheck,
-  Compass,
-  PlusCircle,
-  LogIn,
-  LogOut,
-  Sun,
-  Moon,
-  Globe,
-  Palette,
-  Check,
-} from 'lucide-react';
+import { NavLink, Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { ShieldCheck, Compass, PlusCircle, User, LogIn, LogOut, Sun, Moon, Globe, Palette, Check } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme, type BackgroundPreset } from '../../context/ThemeContext';
+import { LIST_CATEGORIES, CATEGORY_COLORS, categoryLabel } from '../../constants/categories';
 
+/**
+ * App sidebar: a left rail (right rail in Hebrew) with the pages, the feed
+ * categories and the account controls. On a phone it turns into a top bar.
+ */
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
-  const { language, toggleLanguage, t, direction } = useLanguage();
+  const { language, toggleLanguage, t } = useLanguage();
   const { themeMode, toggleThemeMode, backgroundPreset, setBackgroundPreset } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
 
   const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close palette dropdown on outside click
+  // Close palette menu on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (themeMenuRef.current && !themeMenuRef.current.contains(e.target as Node)) {
@@ -41,19 +37,9 @@ export const Navbar: React.FC = () => {
     navigate('/login');
   };
 
-  const navLinkStyle = ({ isActive }: { isActive: boolean }) => ({
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    fontSize: '0.85rem',
-    fontWeight: 600,
-    color: isActive ? '#06b6d4' : 'var(--text-muted)',
-    textDecoration: 'none',
-    padding: '6px 12px',
-    borderRadius: '8px',
-    backgroundColor: isActive ? 'rgba(6, 182, 212, 0.12)' : 'transparent',
-    transition: 'all 0.15s ease',
-  });
+  const onFeed = location.pathname === '/feed';
+  const activeCategory = onFeed ? searchParams.get('category') ?? '' : null;
+  const linkClass = ({ isActive }: { isActive: boolean }) => `side-link${isActive ? ' active' : ''}`;
 
   const bgPresets: { id: BackgroundPreset; name: string; color: string }[] = [
     { id: 'dark-modern', name: t.bgDarkModern, color: '#6366f1' },
@@ -63,254 +49,123 @@ export const Navbar: React.FC = () => {
   ];
 
   return (
-    <header
-      style={{
-        borderBottom: '1px solid var(--border-subtle)',
-        backgroundColor: 'var(--bg-card)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-        position: 'sticky',
-        top: 0,
-        zIndex: 40,
-        transition: 'background-color 0.25s ease, border-color 0.25s ease',
-      }}
-    >
-      <div
-        style={{
-          maxWidth: '1280px',
-          margin: '0 auto',
-          padding: '12px clamp(16px, 4vw, 24px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          // On a narrow phone the two groups move onto two lines instead of
-          // pushing the whole page wider than the screen
-          flexWrap: 'wrap',
-          rowGap: '10px',
-          columnGap: '16px',
-        }}
-      >
-        {/* Brand & Main Nav */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px 24px', flexWrap: 'wrap' }}>
-          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #6366f1 0%, #06b6d4 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 0 14px rgba(99, 102, 241, 0.4)',
-              }}
-            >
-              <ShieldCheck size={20} color="#ffffff" />
-            </div>
-            <div>
-              <span style={{ fontSize: '1.2rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
-                {t.brandName}
-              </span>
-              <span
-                style={{
-                  marginRight: direction === 'rtl' ? '8px' : '0',
-                  marginLeft: direction === 'ltr' ? '8px' : '0',
-                  backgroundColor: 'rgba(99, 102, 241, 0.15)',
-                  color: '#818cf8',
-                  border: '1px solid rgba(99, 102, 241, 0.3)',
-                  fontSize: '0.65rem',
-                  padding: '2px 6px',
-                  borderRadius: '999px',
-                  fontWeight: 600,
-                }}
-              >
-                {t.brandTag}
-              </span>
-            </div>
+    <aside className="sidebar">
+      <Link to="/" className="side-brand">
+        <span className="side-logo" aria-hidden="true">
+          <ShieldCheck size={16} />
+        </span>
+        {t.brandName}
+      </Link>
+
+      <nav className="side-nav" aria-label={t.mainNav}>
+        <NavLink to="/feed" className={() => `side-link${onFeed && !activeCategory ? ' active' : ''}`}>
+          <Compass size={16} aria-hidden="true" /> {t.feed}
+        </NavLink>
+        <NavLink to="/create" className={linkClass}>
+          <PlusCircle size={16} aria-hidden="true" /> {t.newList}
+        </NavLink>
+        {isAuthenticated && (
+          <NavLink to="/profile" className={linkClass}>
+            <User size={16} aria-hidden="true" /> {t.myProfile}
+          </NavLink>
+        )}
+
+        <div className="side-heading">{t.sidebarCategories}</div>
+        {LIST_CATEGORIES.map((c) => (
+          <Link
+            key={c}
+            to={`/feed?category=${c}`}
+            className={`side-link side-cat${activeCategory === c ? ' active' : ''}`}
+            aria-current={activeCategory === c ? 'page' : undefined}
+          >
+            <span className="cat-dot" style={{ background: CATEGORY_COLORS[c] }} aria-hidden="true" />
+            {categoryLabel(c, language)}
           </Link>
+        ))}
+      </nav>
 
-          {/* Navigation Links */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <NavLink to="/feed" style={navLinkStyle}>
-              <Compass size={15} /> {t.feed}
-            </NavLink>
-            <NavLink to="/create" style={navLinkStyle}>
-              <PlusCircle size={15} /> {t.newList}
-            </NavLink>
-          </nav>
-        </div>
+      <div className="side-foot">
+        {isAuthenticated && user ? (
+          <Link to="/profile" className="side-user">
+            <span className="avatar avatar-sm" aria-hidden="true">
+              {user.username[0].toUpperCase()}
+            </span>
+            <bdi>{user.username}</bdi>
+          </Link>
+        ) : (
+          <NavLink to="/login" className={linkClass}>
+            <LogIn size={16} aria-hidden="true" /> {t.signIn}
+          </NavLink>
+        )}
 
-        {/* Right Controls: i18n, Theme & Background Switchers, Auth */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          {/* Language Switcher (EN / HE) */}
+        <div className="side-controls">
           <button
             type="button"
             id="btn-language-toggle"
             onClick={toggleLanguage}
-            className="btn btn-secondary btn-sm"
-            style={{
-              padding: '6px 10px',
-              fontFamily: 'inherit',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              gap: '6px',
-            }}
+            className="icon-btn"
             title={language === 'en' ? 'החלף לעברית' : 'Switch to English'}
+            aria-label={language === 'en' ? 'החלף לעברית' : 'Switch to English'}
           >
-            <Globe size={14} color="#38bdf8" />
-            <span>{language === 'en' ? 'עברית' : 'EN'}</span>
+            <Globe size={15} />
+            <span className="side-lang">{language === 'en' ? 'עב' : 'EN'}</span>
           </button>
 
-          {/* Dark / Light Mode Switch */}
           <button
             type="button"
             id="btn-theme-toggle"
             onClick={toggleThemeMode}
-            className="btn btn-secondary btn-sm"
-            style={{
-              padding: '6px 10px',
-              fontSize: '0.78rem',
-            }}
+            className="icon-btn"
             title={themeMode === 'dark' ? t.lightMode : t.darkMode}
+            aria-label={themeMode === 'dark' ? t.lightMode : t.darkMode}
           >
-            {themeMode === 'dark' ? (
-              <Sun size={15} color="#fbbf24" />
-            ) : (
-              <Moon size={15} color="#6366f1" />
-            )}
+            {themeMode === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
 
-          {/* Background Preset Dropdown */}
-          <div style={{ position: 'relative' }} ref={themeMenuRef}>
+          <div className="side-menu-wrap" ref={themeMenuRef}>
             <button
               type="button"
               id="btn-bg-presets-menu"
               onClick={() => setIsThemeMenuOpen(!isThemeMenuOpen)}
-              className="btn btn-secondary btn-sm"
-              style={{
-                padding: '6px 10px',
-                fontSize: '0.78rem',
-              }}
+              className="icon-btn"
               title={t.backgroundStyle}
+              aria-label={t.backgroundStyle}
+              aria-expanded={isThemeMenuOpen}
             >
-              <Palette size={15} color="#ec4899" />
+              <Palette size={15} />
             </button>
 
             {isThemeMenuOpen && (
-              <div
-                className="glass-panel animate-fade-in"
-                style={{
-                  position: 'absolute',
-                  top: '110%',
-                  right: direction === 'ltr' ? 0 : 'auto',
-                  left: direction === 'rtl' ? 0 : 'auto',
-                  width: '180px',
-                  padding: '8px',
-                  zIndex: 50,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '4px',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    color: 'var(--text-dim)',
-                    padding: '4px 8px',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  {t.backgroundStyle}
-                </div>
+              <div className="side-menu animate-fade-in" role="menu">
+                <div className="side-heading">{t.backgroundStyle}</div>
                 {bgPresets.map((bg) => (
                   <button
                     key={bg.id}
                     type="button"
+                    role="menuitemradio"
+                    aria-checked={backgroundPreset === bg.id}
+                    className={`side-menu-item${backgroundPreset === bg.id ? ' active' : ''}`}
                     onClick={() => {
                       setBackgroundPreset(bg.id);
                       setIsThemeMenuOpen(false);
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      width: '100%',
-                      padding: '8px 10px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor:
-                        backgroundPreset === bg.id
-                          ? 'rgba(99, 102, 241, 0.15)'
-                          : 'transparent',
-                      color:
-                        backgroundPreset === bg.id
-                          ? 'var(--accent-primary)'
-                          : 'var(--text-main)',
-                      fontSize: '0.78rem',
-                      fontWeight: backgroundPreset === bg.id ? 700 : 500,
-                      cursor: 'pointer',
-                      textAlign: direction === 'rtl' ? 'right' : 'left',
-                    }}
                   >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span
-                        style={{
-                          width: '8px',
-                          height: '8px',
-                          borderRadius: '50%',
-                          backgroundColor: bg.color,
-                        }}
-                      />
-                      {bg.name}
-                    </span>
-                    {backgroundPreset === bg.id && <Check size={13} color="var(--accent-primary)" />}
+                    <span className="cat-dot" style={{ background: bg.color }} aria-hidden="true" />
+                    <span style={{ flex: 1 }}>{bg.name}</span>
+                    {backgroundPreset === bg.id && <Check size={13} aria-hidden="true" />}
                   </button>
                 ))}
               </div>
             )}
           </div>
 
-          {/* User Profile / Sign In */}
-          {isAuthenticated && user ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <NavLink to="/profile" style={navLinkStyle}>
-                <div
-                  style={{
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '50%',
-                    backgroundColor: '#6366f1',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    color: '#ffffff',
-                  }}
-                >
-                  {user.username[0].toUpperCase()}
-                </div>
-                <span>{user.username}</span>
-              </NavLink>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="btn btn-ghost btn-sm"
-                style={{ color: '#fb7185', padding: '6px' }}
-                title={t.logOut}
-              >
-                <LogOut size={15} />
-              </button>
-            </div>
-          ) : (
-            <NavLink to="/login" style={navLinkStyle}>
-              <LogIn size={15} />
-              <span>{t.signIn}</span>
-            </NavLink>
+          {isAuthenticated && (
+            <button type="button" onClick={handleLogout} className="icon-btn danger" title={t.logOut} aria-label={t.logOut}>
+              <LogOut size={15} />
+            </button>
           )}
         </div>
       </div>
-    </header>
+    </aside>
   );
 };

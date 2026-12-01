@@ -4,6 +4,17 @@
  */
 export const LIST_CATEGORIES = ['travel', 'books', 'movies', 'tech', 'fitness', 'shopping', 'productivity'] as const;
 
+/** Colour dot per category, shared by the sidebar and the feed rows */
+export const CATEGORY_COLORS: Record<string, string> = {
+  travel: '#0ea5e9',
+  books: '#b45309',
+  movies: '#db2777',
+  tech: '#6366f1',
+  fitness: '#16a34a',
+  shopping: '#ea580c',
+  productivity: '#7c3aed',
+};
+
 const LABELS: Record<'en' | 'he', Record<string, string>> = {
   en: {
     travel: 'Travel',
